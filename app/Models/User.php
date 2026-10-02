@@ -2,7 +2,9 @@
 
 namespace App\Models;
 
+use BezhanSalleh\FilamentShield\Traits\HasPanelShield;
 use Database\Factories\UserFactory;
+use Filament\Models\Contracts\FilamentUser;
 use Filament\Models\Contracts\HasTenants;
 use Filament\Panel;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -29,10 +31,10 @@ use Spatie\Permission\Traits\HasRoles;
  */
 #[Fillable(['name', 'email', 'password'])]
 #[Hidden(['password', 'remember_token'])]
-class User extends Authenticatable implements HasTenants
+class User extends Authenticatable implements FilamentUser, HasTenants
 {
     /** @use HasFactory<UserFactory> */
-    use HasFactory, HasRoles, Notifiable;
+    use HasFactory, HasPanelShield, HasRoles, Notifiable;
 
     protected function casts(): array
     {
@@ -78,9 +80,21 @@ class User extends Authenticatable implements HasTenants
             return true;
         }
 
+        // Tenant must be active
+        if (! $tenant || ! $tenant->exists || ! $tenant->is_active) {
+            return false;
+        }
+
         return $this->tenants()
             ->whereKey($tenant)
             ->wherePivot('status', 'active')
             ->exists();
+    }
+
+    public function canAccessPanel(Panel $panel): bool
+    {
+        // Allow access to admin panel for all authenticated users
+        // Permission checks are done at resource level
+        return true;
     }
 }

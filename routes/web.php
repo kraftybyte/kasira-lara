@@ -8,7 +8,7 @@ use App\Livewire\OrderDetailsModal;
 use App\Models\Table;
 use Illuminate\Support\Facades\Route;
 
-Route::view('/', 'welcome')->name('home');
+Route::redirect('/', '/admin/login', 301)->name('home');
 
 /*
 |--------------------------------------------------------------------------
@@ -111,4 +111,41 @@ Route::get('/test-modal', function () {
     }
 
     return "<pre>DEBUG: {$debug}\n\n".$modal->render()->toHtml();
+});
+
+/*
+|--------------------------------------------------------------------------
+| Debug Routes - Hapus setelah debugging selesai
+|--------------------------------------------------------------------------
+*/
+
+Route::get('/debug/session', function () {
+    $data = [
+        'session_id' => session()->getId(),
+        'session_started' => session()->isStarted(),
+        'has_user' => auth()->check(),
+        'user' => auth()->user()?->email,
+        'path' => request()->path(),
+        'app_env' => config('app.env'),
+        'secure_cookie' => config('session.secure'),
+        'session_domain' => config('session.domain'),
+        'session_driver' => config('session.driver'),
+    ];
+
+    return response()->json($data);
+});
+
+Route::get('/debug/routes', function () {
+    $routes = [];
+    foreach (Route::getRoutes() as $route) {
+        if (str_starts_with($route->uri(), 'admin')) {
+            $routes[] = [
+                'uri' => $route->uri(),
+                'methods' => $route->methods(),
+                'middleware' => $route->middleware(),
+            ];
+        }
+    }
+
+    return response()->json($routes);
 });

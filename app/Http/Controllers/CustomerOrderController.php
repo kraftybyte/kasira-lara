@@ -21,7 +21,9 @@ class CustomerOrderController extends Controller
 {
     public function show(string $tenantSlug, Table $table)
     {
-        $tenant = Tenant::where('slug', $tenantSlug)->firstOrFail();
+        $tenant = Tenant::findBySlug($tenantSlug) ?? Tenant::findBySlugOrId($tenantSlug);
+
+        abort_unless($tenant, 404, 'Tenant tidak ditemukan');
 
         // SECURITY: Check table ownership and active status
         if ($table->tenant_id !== $tenant->id || ! $table->is_active) {
@@ -66,7 +68,9 @@ class CustomerOrderController extends Controller
 
     public function checkout(Request $request, string $tenantSlug, Table $table)
     {
-        $tenant = Tenant::where('slug', $tenantSlug)->firstOrFail();
+        $tenant = Tenant::findBySlug($tenantSlug) ?? Tenant::findBySlugOrId($tenantSlug);
+
+        abort_unless($tenant, 404, 'Tenant tidak ditemukan');
 
         if ($table->tenant_id !== $tenant->id) {
             abort(404);
@@ -567,7 +571,9 @@ class CustomerOrderController extends Controller
 
     public function payment(string $tenantSlug, Table $table, Sale $sale)
     {
-        $tenant = Tenant::where('slug', $tenantSlug)->firstOrFail();
+        $tenant = Tenant::findBySlug($tenantSlug) ?? Tenant::findBySlugOrId($tenantSlug);
+
+        abort_unless($tenant, 404, 'Tenant tidak ditemukan');
 
         if ($table->tenant_id !== $tenant->id || $sale->table_id !== $table->id) {
             abort(404);
@@ -609,7 +615,9 @@ class CustomerOrderController extends Controller
 
     public function paymentConfirm(Request $request, string $tenantSlug, Table $table, Sale $sale)
     {
-        $tenant = Tenant::where('slug', $tenantSlug)->firstOrFail();
+        $tenant = Tenant::findBySlug($tenantSlug) ?? Tenant::findBySlugOrId($tenantSlug);
+
+        abort_unless($tenant, 404, 'Tenant tidak ditemukan');
 
         if ($table->tenant_id !== $tenant->id || $sale->table_id !== $table->id) {
             if ($request->expectsJson()) {
@@ -790,7 +798,9 @@ class CustomerOrderController extends Controller
 
     public function success(string $tenantSlug, Table $table, Sale $sale)
     {
-        $tenant = Tenant::where('slug', $tenantSlug)->firstOrFail();
+        $tenant = Tenant::findBySlug($tenantSlug) ?? Tenant::findBySlugOrId($tenantSlug);
+
+        abort_unless($tenant, 404, 'Tenant tidak ditemukan');
 
         if ($table->tenant_id !== $tenant->id || $sale->table_id !== $table->id) {
             abort(404);

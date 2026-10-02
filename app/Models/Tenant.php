@@ -118,4 +118,32 @@ class Tenant extends Model
     {
         return $this->hasOne(TenantReceiptSetting::class);
     }
+
+    /**
+     * Find a tenant by slug with case-insensitive matching.
+     * This ensures consistent behavior regardless of MySQL collation settings.
+     *
+     * @param  string  $slug  The slug to search for
+     */
+    public static function findBySlug(string $slug): ?static
+    {
+        return static::whereRaw('LOWER(slug) = ?', [strtolower($slug)])->first();
+    }
+
+    /**
+     * Find a tenant by slug or ID (fallback).
+     * Useful when the route parameter might be either.
+     */
+    public static function findBySlugOrId(string|int $slugOrId): ?static
+    {
+        // Try exact slug match first
+        $tenant = static::whereRaw('LOWER(slug) = ?', [strtolower((string) $slugOrId)])->first();
+
+        // If not found and it's numeric, try ID lookup
+        if (! $tenant && is_numeric($slugOrId)) {
+            $tenant = static::find($slugOrId);
+        }
+
+        return $tenant;
+    }
 }

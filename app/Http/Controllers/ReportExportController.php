@@ -242,7 +242,7 @@ class ReportExportController extends Controller
 
     protected function resolveTenant(string $tenant): Tenant
     {
-        $tenantModel = Tenant::where('slug', $tenant)->orWhere('id', $tenant)->first();
+        $tenantModel = Tenant::findBySlugOrId($tenant);
 
         abort_unless($tenantModel, 404, 'Tenant not found');
 
