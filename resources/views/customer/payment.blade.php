@@ -95,8 +95,14 @@
                 <div class="border-t border-gray-200 mt-3 pt-3 space-y-1.5">
                     <div class="flex justify-between text-sm">
                         <span class="text-gray-500">Subtotal</span>
-                        <span class="font-medium">Rp {{ number_format($sale->subtotal, 0, ',', '.') }}</span>
+                        <span class="font-medium">Rp {{ number_format($sale->subtotal - $sale->tax, 0, ',', '.') }}</span>
                     </div>
+                    @if($sale->discount > 0)
+                        <div class="flex justify-between text-sm">
+                            <span class="text-gray-500">Diskon</span>
+                            <span class="font-medium text-green-600">- Rp {{ number_format($sale->discount, 0, ',', '.') }}</span>
+                        </div>
+                    @endif
                     @if($sale->tax > 0)
                         <div class="flex justify-between text-sm">
                             <span class="text-gray-500">PPN</span>

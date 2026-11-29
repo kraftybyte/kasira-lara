@@ -46,6 +46,7 @@ test('super admin sees the sidebar grouped with Indonesian labels', function () 
         'Penjualan / Transaksi',
         'Penjualan / Reservasi',
         'Penjualan / Pelanggan',
+        'Penjualan / Promo',
         'Produk & Stok / Produk',
         'Produk & Stok / Kategori',
         'Produk & Stok / Bahan Baku',

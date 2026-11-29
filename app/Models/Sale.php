@@ -28,6 +28,8 @@ class Sale extends Model
 
         'subtotal',
         'discount',
+        'promotion_id',
+        'voucher_code',
         'tax',
         'grand_total',
         'paid_amount',
@@ -141,6 +143,11 @@ class Sale extends Model
     public function customer(): BelongsTo
     {
         return $this->belongsTo(Customer::class);
+    }
+
+    public function promotion(): BelongsTo
+    {
+        return $this->belongsTo(Promotion::class);
     }
 
     /*

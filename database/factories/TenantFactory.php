@@ -18,7 +18,7 @@ class TenantFactory extends Factory
             'name' => $this->faker->company(),
             'slug' => $this->faker->unique()->slug(2),
             'email' => $this->faker->companyEmail(),
-            'phone' => $this->faker->phoneNumber(),
+            'phone' => '08'.$this->faker->numerify('##########'),
             'is_active' => true,
         ];
     }

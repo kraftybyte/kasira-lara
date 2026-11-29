@@ -14,6 +14,7 @@ use App\Models\SaleItemModifier;
 use App\Models\Table;
 use App\Models\TenantSetting;
 use App\Services\PaywuzService;
+use App\Services\PromotionEngine;
 use App\Services\ReceiptText;
 use BackedEnum;
 use Filament\Facades\Filament;
@@ -99,6 +100,26 @@ class POS extends Page
     public float|int|string $paidAmount = 0;
 
     public string $paymentNotes = '';
+
+    public float|int|string $manualDiscount = 0;
+
+    public string $manualDiscountType = 'amount';
+
+    public string $voucherCode = '';
+
+    #[Locked]
+    public ?string $appliedVoucher = null;
+
+    public ?string $voucherMessage = null;
+
+    /** @var array<string, mixed>|null */
+    private ?array $pricingMemo = null;
+
+    private string $pricingMemoKey = '';
+
+    private ?PromotionEngine $promotionEngine = null;
+
+    private ?int $promotionEngineCustomerId = null;
 
     public bool $showCheckout = false;
 
@@ -856,6 +877,90 @@ class POS extends Page
         $this->customerId = null;
 
         $this->paymentNotes = '';
+
+        $this->resetDiscountState();
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | DISKON & VOUCHER
+    |--------------------------------------------------------------------------
+    */
+
+    public function applyVoucher(): void
+    {
+        $code = strtoupper(trim($this->voucherCode));
+
+        if ($code === '') {
+            $this->voucherMessage = 'Masukkan kode voucher';
+
+            return;
+        }
+
+        $this->appliedVoucher = $code;
+        $error = $this->pricing()['voucher_error'];
+
+        if ($error) {
+            $this->appliedVoucher = null;
+            $this->voucherMessage = $error;
+
+            return;
+        }
+
+        $this->voucherCode = '';
+        $this->voucherMessage = null;
+    }
+
+    public function removeVoucher(): void
+    {
+        $this->appliedVoucher = null;
+        $this->voucherMessage = null;
+    }
+
+    protected function resetDiscountState(): void
+    {
+        $this->manualDiscount = 0;
+        $this->manualDiscountType = 'amount';
+        $this->voucherCode = '';
+        $this->appliedVoucher = null;
+        $this->voucherMessage = null;
+    }
+
+    protected function promotionEngine(): PromotionEngine
+    {
+        $tenant = Filament::getTenant();
+        $customerId = $this->customerId ? (int) $this->customerId : null;
+
+        if ($this->promotionEngine === null || $this->promotionEngineCustomerId !== $customerId) {
+            $customer = $customerId ? Customer::query()->where('tenant_id', $tenant->getKey())->whereKey($customerId)->first() : null;
+            $this->promotionEngine = new PromotionEngine($tenant, $customer);
+            $this->promotionEngineCustomerId = $customerId;
+        }
+
+        return $this->promotionEngine;
+    }
+
+    /**
+     * Diskon promo, voucher, member, dan manual untuk keranjang saat ini; dihitung ulang hanya saat inputnya berubah.
+     *
+     * @return array<string, mixed>
+     */
+    public function pricing(): array
+    {
+        $key = md5(serialize([$this->cart, $this->customerId, $this->appliedVoucher, $this->manualDiscount, $this->manualDiscountType]));
+
+        if ($this->pricingMemo !== null && $this->pricingMemoKey === $key) {
+            return $this->pricingMemo;
+        }
+
+        $this->pricingMemoKey = $key;
+
+        return $this->pricingMemo = $this->promotionEngine()->apply(
+            $this->cart,
+            $this->appliedVoucher,
+            max(0.0, (float) $this->manualDiscount),
+            $this->manualDiscountType === 'percent'
+        );
     }
 
     /*
@@ -1030,8 +1135,20 @@ class POS extends Page
         |--------------------------------------------------------------------------
         */
 
+        $pricing = $this->pricing();
+
+        if ($this->appliedVoucher && $pricing['voucher_error']) {
+            Notification::make()
+                ->title('Voucher tidak bisa dipakai')
+                ->body($pricing['voucher_error'])
+                ->danger()
+                ->send();
+
+            return;
+        }
+
         $subtotal =
-            (float) $this->subtotal;
+            (float) $pricing['gross'];
 
         $taxAmount =
             (float) $this->taxAmount;
@@ -1123,6 +1240,7 @@ class POS extends Page
             $result = DB::transaction(
                 function () use (
                     $tenantId,
+                    $pricing,
                     $subtotal,
                     $taxAmount,
                     $grandTotal,
@@ -1146,7 +1264,7 @@ class POS extends Page
                             ->get();
                         $freshCart = $this->cartFromSales($counterSales);
 
-                        if (count($freshCart) !== count($this->cart) || round((float) collect($freshCart)->sum('total'), 2) !== round((float) $this->subtotal, 2)) {
+                        if (count($freshCart) !== count($this->cart) || round((float) collect($freshCart)->sum('total'), 2) !== round((float) $pricing['gross'], 2)) {
                             throw new \Exception('Pesanan meja ini berubah sejak dimuat (pelanggan menambah item). Muat ulang halaman lalu bayar lagi.');
                         }
                     }
@@ -1234,6 +1352,9 @@ class POS extends Page
                             $tenantId
                         );
 
+                    // Kunci dan cek ulang promo/voucher yang dipakai (kuota, jadwal) sebelum tagihan ditulis
+                    $this->promotionEngine()->claim($pricing, $isTableCheckout && $existingBill ? (int) $existingBill->id : null);
+
                     /*
                     |--------------------------------------------------------------------------
                     | CREATE OR UPDATE SALE
@@ -1245,6 +1366,9 @@ class POS extends Page
                         $existingBill->update([
                             'customer_id' => $customerId ?? $existingBill->customer_id,
                             'subtotal' => $subtotal,
+                            'discount' => $pricing['discount'],
+                            'promotion_id' => $pricing['promotion_id'],
+                            'voucher_code' => $pricing['voucher_code'],
                             'tax' => $taxAmount,
                             'grand_total' => $grandTotal,
                             'status' => 'completed',
@@ -1302,7 +1426,11 @@ class POS extends Page
 
                                 'subtotal' => $subtotal,
 
-                                'discount' => 0,
+                                'discount' => $pricing['discount'],
+
+                                'promotion_id' => $pricing['promotion_id'],
+
+                                'voucher_code' => $pricing['voucher_code'],
 
                                 'tax' => $taxAmount,
 
@@ -1365,7 +1493,7 @@ class POS extends Page
                             $unitPrice *
                             $quantity;
 
-                        $this->storeCartLine($sale, $item);
+                        $this->storeCartLine($sale, $item, (float) ($pricing['lines'][$cartKey]['discount'] ?? 0));
 
                         /*
                         |--------------------------------------------------------------------------
@@ -1487,6 +1615,7 @@ class POS extends Page
             $this->customerId = null;
 
             $this->paymentNotes = '';
+            $this->resetDiscountState();
 
             // Reset table state
             $this->tableId = null;
@@ -1613,17 +1742,20 @@ class POS extends Page
     |--------------------------------------------------------------------------
     */
 
+    /**
+     * Nilai keranjang setelah semua diskon (masih termasuk PPN); PPN, biaya QRIS, dan total dihitung dari sini.
+     */
     public function getSubtotalProperty(): float
     {
-        return (float)
-            collect($this->cart)
-                ->sum(
-                    function ($item) {
+        return (float) $this->pricing()['net'];
+    }
 
-                        return (float)
-                            ($item['total'] ?? 0);
-                    }
-                );
+    /**
+     * Harga keranjang sebelum diskon.
+     */
+    public function getCartGrossProperty(): float
+    {
+        return (float) $this->pricing()['gross'];
     }
 
     /*
@@ -2261,12 +2393,13 @@ class POS extends Page
      *
      * @param  array<string, mixed>  $line
      */
-    protected function storeCartLine(Sale $sale, array $line): SaleItem
+    protected function storeCartLine(Sale $sale, array $line, float $discount = 0.0): SaleItem
     {
         $modifiers = $line['modifiers'] ?? [];
         $modifierTotal = (float) array_sum(array_column($modifiers, 'price'));
         $quantity = (float) $line['quantity'];
         $lineTotal = (float) $line['unit_price'] * $quantity;
+        $discount = round(max(0.0, min($discount, $lineTotal)), 2);
 
         $saleItem = SaleItem::create([
             'sale_id' => $sale->id,
@@ -2275,10 +2408,10 @@ class POS extends Page
             'sku' => $line['sku'] ?? null,
             'quantity' => $quantity,
             'unit_price' => (float) $line['unit_price'] - $modifierTotal,
-            'discount' => 0,
+            'discount' => $discount,
             'tax' => 0,
             'subtotal' => $lineTotal,
-            'total' => $lineTotal,
+            'total' => $lineTotal - $discount,
             'notes' => $line['notes'] ?? null,
         ]);
 
@@ -2600,6 +2733,7 @@ class POS extends Page
         $this->paidAmount = 0;
         $this->paymentNotes = '';
         $this->showCheckout = false;
+        $this->resetDiscountState();
 
         // Reset bulk counter mode state
         $this->isBulkCounterMode = false;
@@ -2662,12 +2796,19 @@ class POS extends Page
                 throw new \Exception($shortage);
             }
 
-            $subtotal = (float) $this->subtotal;
+            $pricing = $this->pricing();
+
+            if ($this->appliedVoucher && $pricing['voucher_error']) {
+                throw new \Exception('Voucher tidak bisa dipakai: '.$pricing['voucher_error']);
+            }
+
+            $subtotal = (float) $pricing['gross'];
             $taxAmount = (float) $this->taxAmount;
             $grandTotal = (float) $this->total;
 
             // Selalu sale pending baru (yang lama dibersihkan tombol Batal); nomor invoice dan item dalam satu transaksi.
-            $sale = DB::transaction(function () use ($tenantId, $subtotal, $taxAmount, $grandTotal): Sale {
+            $sale = DB::transaction(function () use ($tenantId, $pricing, $subtotal, $taxAmount, $grandTotal): Sale {
+                $this->promotionEngine()->claim($pricing);
                 $invoiceNumber = $this->generateInvoiceNumber($tenantId);
 
                 $sale = Sale::create([
@@ -2681,7 +2822,9 @@ class POS extends Page
                     'source' => 'pos',
                     'payment_method' => 'qris',
                     'subtotal' => $subtotal,
-                    'discount' => 0,
+                    'discount' => $pricing['discount'],
+                    'promotion_id' => $pricing['promotion_id'],
+                    'voucher_code' => $pricing['voucher_code'],
                     'tax' => $taxAmount,
                     'grand_total' => $grandTotal,
                     'paid_amount' => 0,
@@ -2693,8 +2836,8 @@ class POS extends Page
                 ]);
 
                 // Create sale items
-                foreach ($this->cart as $item) {
-                    $this->storeCartLine($sale, $item);
+                foreach ($this->cart as $cartKey => $item) {
+                    $this->storeCartLine($sale, $item, (float) ($pricing['lines'][$cartKey]['discount'] ?? 0));
                 }
 
                 return $sale;
@@ -2900,6 +3043,7 @@ class POS extends Page
             $this->paidAmount = 0;
             $this->customerId = null;
             $this->paymentNotes = '';
+            $this->resetDiscountState();
             $this->tableId = null;
             $this->activeTableId = null;
             $this->currentBillId = null;
@@ -3081,12 +3225,19 @@ class POS extends Page
                 throw new \Exception($shortage);
             }
 
-            $subtotal = (float) $this->subtotal;
+            $pricing = $this->pricing();
+
+            if ($this->appliedVoucher && $pricing['voucher_error']) {
+                throw new \Exception('Voucher tidak bisa dipakai: '.$pricing['voucher_error']);
+            }
+
+            $subtotal = (float) $pricing['gross'];
             $taxAmount = (float) $this->taxAmount;
             $grandTotal = (float) $this->total;
 
             // Selalu sale pending baru (yang lama dibersihkan tombol Batal); nomor invoice dan item dalam satu transaksi.
-            $sale = DB::transaction(function () use ($tenantId, $subtotal, $taxAmount, $grandTotal): Sale {
+            $sale = DB::transaction(function () use ($tenantId, $pricing, $subtotal, $taxAmount, $grandTotal): Sale {
+                $this->promotionEngine()->claim($pricing);
                 $invoiceNumber = $this->generateInvoiceNumber($tenantId);
 
                 $sale = Sale::create([
@@ -3100,7 +3251,9 @@ class POS extends Page
                     'source' => 'pos',
                     'payment_method' => 'va',
                     'subtotal' => $subtotal,
-                    'discount' => 0,
+                    'discount' => $pricing['discount'],
+                    'promotion_id' => $pricing['promotion_id'],
+                    'voucher_code' => $pricing['voucher_code'],
                     'tax' => $taxAmount,
                     'grand_total' => $grandTotal,
                     'paid_amount' => 0,
@@ -3110,8 +3263,8 @@ class POS extends Page
                 ]);
 
                 // Create sale items
-                foreach ($this->cart as $item) {
-                    $this->storeCartLine($sale, $item);
+                foreach ($this->cart as $cartKey => $item) {
+                    $this->storeCartLine($sale, $item, (float) ($pricing['lines'][$cartKey]['discount'] ?? 0));
                 }
 
                 return $sale;
@@ -3322,6 +3475,7 @@ class POS extends Page
             $this->paidAmount = 0;
             $this->customerId = null;
             $this->paymentNotes = '';
+            $this->resetDiscountState();
             $this->tableId = null;
             $this->activeTableId = null;
             $this->currentBillId = null;

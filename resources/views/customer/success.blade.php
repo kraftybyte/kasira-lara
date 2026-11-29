@@ -161,7 +161,7 @@
         <div class="border-t border-dashed border-gray-400 pt-4">
             <div class="flex justify-between mb-2">
                 <span class="text-sm font-semibold">Subtotal:</span>
-                <span class="text-sm">Rp {{ number_format($sale->subtotal, 0, ',', '.') }}</span>
+                <span class="text-sm">Rp {{ number_format($sale->subtotal - $sale->tax, 0, ',', '.') }}</span>
             </div>
             @if($sale->discount > 0)
             <div class="flex justify-between mb-2">

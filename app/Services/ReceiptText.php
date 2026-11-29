@@ -80,6 +80,9 @@ class ReceiptText
         $lines[] = $rule;
 
         $row('Subtotal', $rp((float) $sale->subtotal));
+        if ((float) $sale->discount > 0) {
+            $row('Diskon'.(filled($sale->voucher_code) ? ' '.$sale->voucher_code : ''), '-'.$rp((float) $sale->discount));
+        }
         if (($setting->show_tax ?? true) && (float) $sale->tax > 0) {
             $row('PPN '.rtrim(rtrim(number_format((float) ($setting->tax_rate ?? 0), 2, '.', ''), '0'), '.').'%', $rp((float) $sale->tax));
         }

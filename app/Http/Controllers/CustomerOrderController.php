@@ -11,6 +11,7 @@ use App\Models\Table;
 use App\Models\Tenant;
 use App\Models\TenantSetting;
 use App\Services\PaywuzService;
+use App\Services\PromotionEngine;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -152,38 +153,48 @@ class CustomerOrderController extends Controller
             ];
         }
 
-        // Harga sudah termasuk PPN: pajak dihitung mundur sekali di sini dan dipakai semua metode.
-        $taxAmount = $this->taxFromGross($subtotal, $tenantSetting);
+        // Promo otomatis saja (happy hour, promo produk/kategori/transaksi); voucher dan diskon member hanya di kasir.
+        $pricing = (new PromotionEngine($tenant))->apply($saleItems);
+        foreach ($pricing['lines'] as $index => $line) {
+            $saleItems[$index]['discount'] = $line['discount'];
+            $saleItems[$index]['total'] = $saleItems[$index]['subtotal'] - $line['discount'];
+        }
+        $net = (float) $pricing['net'];
+
+        // Harga sudah termasuk PPN: pajak dihitung mundur dari nilai setelah diskon, sekali di sini untuk semua metode.
+        $taxAmount = $this->taxFromGross($net, $tenantSetting);
 
         $paywuzFee = 0;
         $feeByMerchant = $paywuz->isFeeByMerchant();
         if ($paymentMethod === 'qris' && $paywuz->isConfigured()) {
-            $paywuzFee = $paywuz->calculateQrisFee($subtotal)['fee'];
+            $paywuzFee = $paywuz->calculateQrisFee($net)['fee'];
         }
 
         $attributes = [
             'customer_name' => $validated['customer_name'],
             'payment_method' => $paymentMethod,
             'notes' => $request->input('notes'),
-            'subtotal' => $subtotal - $taxAmount,
+            'subtotal' => $subtotal,
+            'discount' => $pricing['discount'],
+            'promotion_id' => $pricing['promotion_id'],
             'tax' => $taxAmount,
-            'grand_total' => $subtotal,
+            'grand_total' => $net,
             'paywuz_fee' => 0,
             'paywuz_fee_by_merchant' => false,
         ];
 
         if ($paymentMethod === 'counter') {
-            if ($appended = $this->appendToCounterOrder($tenant, $table, $saleItems, $tenantSetting)) {
+            if ($appended = $this->appendToCounterOrder($tenant, $table, $saleItems, $tenantSetting, $pricing)) {
                 return $appended;
             }
 
-            $sale = $this->createSale($tenant, $table, $attributes, $saleItems);
+            $sale = $this->createSale($tenant, $table, $attributes, $saleItems, $pricing);
 
             return $this->redirectToPayment($tenant, $table, $sale)->with('info', 'Pesanan berhasil! Silakan bayar di kasir.');
         }
 
         if ($paymentMethod === 'transfer') {
-            $sale = $this->createSale($tenant, $table, $attributes, $saleItems);
+            $sale = $this->createSale($tenant, $table, $attributes, $saleItems, $pricing);
 
             return $this->redirectToPayment($tenant, $table, $sale);
         }
@@ -195,10 +206,10 @@ class CustomerOrderController extends Controller
 
         // QRIS via Paywuz: pelanggan membayar tagihan plus biaya gateway jika toko tidak menanggungnya.
         $sale = $this->createSale($tenant, $table, array_merge($attributes, [
-            'grand_total' => $feeByMerchant ? $subtotal : $subtotal + $paywuzFee,
+            'grand_total' => $feeByMerchant ? $net : $net + $paywuzFee,
             'paywuz_fee' => $paywuzFee,
             'paywuz_fee_by_merchant' => $feeByMerchant,
-        ]), $saleItems);
+        ]), $saleItems, $pricing);
 
         if (! $paywuz->isConfigured()) {
             return $this->redirectToPayment($tenant, $table, $sale)->with('warning', 'Paywuz belum dikonfigurasi. Silakan bayar di kasir.');
@@ -243,9 +254,16 @@ class CustomerOrderController extends Controller
      * @param  array<string, mixed>  $attributes
      * @param  array<int, array<string, mixed>>  $saleItems
      */
-    protected function createSale(Tenant $tenant, Table $table, array $attributes, array $saleItems): Sale
+    /**
+     * @param  array<string, mixed>  $attributes
+     * @param  array<int, array<string, mixed>>  $saleItems
+     * @param  array<string, mixed>  $pricing  hasil PromotionEngine::apply(), promonya dikunci di transaksi yang sama
+     */
+    protected function createSale(Tenant $tenant, Table $table, array $attributes, array $saleItems, array $pricing): Sale
     {
-        return DB::transaction(function () use ($tenant, $table, $attributes, $saleItems): Sale {
+        return DB::transaction(function () use ($tenant, $table, $attributes, $saleItems, $pricing): Sale {
+            (new PromotionEngine($tenant))->claim($pricing);
+
             $sale = Sale::create(array_merge([
                 'tenant_id' => $tenant->id,
                 'table_id' => $table->id,
@@ -313,9 +331,13 @@ class CustomerOrderController extends Controller
      *
      * @param  array<int, array<string, mixed>>  $saleItems
      */
-    protected function appendToCounterOrder(Tenant $tenant, Table $table, array $saleItems, ?TenantSetting $tenantSetting): ?RedirectResponse
+    /**
+     * @param  array<int, array<string, mixed>>  $saleItems
+     * @param  array<string, mixed>  $pricing
+     */
+    protected function appendToCounterOrder(Tenant $tenant, Table $table, array $saleItems, ?TenantSetting $tenantSetting, array $pricing): ?RedirectResponse
     {
-        $existingOrder = DB::transaction(function () use ($table, $saleItems, $tenantSetting): ?Sale {
+        $existingOrder = DB::transaction(function () use ($tenant, $table, $saleItems, $tenantSetting, $pricing): ?Sale {
             $existingOrder = Sale::where('table_id', $table->id)
                 ->where('source', 'customer')
                 ->where('payment_method', 'counter')
@@ -328,15 +350,21 @@ class CustomerOrderController extends Controller
                 return null;
             }
 
+            // shortcut: hanya promo per baris item baru yang ditambahkan; promo per transaksi pesanan lama tidak dihitung ulang
+            // karena pesanan bayar-di-kasir dinilai ulang seluruhnya oleh POS saat dibayar.
+            (new PromotionEngine($tenant))->claim(['lines' => $pricing['lines'], 'order' => ['promotion_id' => null], 'promotion_id' => null], $existingOrder->id);
             $this->createSaleItems($existingOrder, $saleItems);
 
-            $gross = (float) $existingOrder->subtotal + (float) $existingOrder->tax + (float) array_sum(array_column($saleItems, 'subtotal'));
-            $tax = $this->taxFromGross($gross, $tenantSetting);
+            $gross = (float) $existingOrder->subtotal + (float) array_sum(array_column($saleItems, 'subtotal'));
+            $discount = (float) $existingOrder->discount + (float) array_sum(array_column($saleItems, 'discount'));
+            $net = $gross - $discount;
+            $tax = $this->taxFromGross($net, $tenantSetting);
 
             $existingOrder->update([
-                'subtotal' => $gross - $tax,
+                'subtotal' => $gross,
+                'discount' => $discount,
                 'tax' => $tax,
-                'grand_total' => $gross,
+                'grand_total' => $net,
             ]);
 
             return $existingOrder;
