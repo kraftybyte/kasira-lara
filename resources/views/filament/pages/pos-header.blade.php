@@ -1,19 +1,15 @@
-<div class="flex items-center justify-between gap-4">
+{{-- Baris ini ada di kolom produk (keranjang setinggi halaman): satu baris di layar lebar, tombol turun ke baris kedua di layar sempit --}}
+<div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
     {{-- Left: Title --}}
-    <div class="flex items-center gap-3">
-        <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-gray-100 dark:bg-gray-800">
-            <x-heroicon-o-shopping-cart class="h-5 w-5 text-gray-600 dark:text-gray-300" />
-        </div>
-        <div>
-            <h1 class="text-xl font-bold text-gray-900 dark:text-white">Kasir</h1>
-            <p class="text-xs text-gray-500 dark:text-gray-400">{{ filament()->getTenant()?->name ?? 'Kasir' }}</p>
-        </div>
+    <div class="shrink-0">
+        <h1 class="text-xl font-bold leading-tight text-gray-900 dark:text-white">Kasir</h1>
+        <p class="whitespace-nowrap text-xs text-gray-500 dark:text-gray-400">{{ filament()->getTenant()?->name ?? 'Kasir' }}</p>
     </div>
 
     {{-- Right: Stats + Actions --}}
-    <div class="flex items-center gap-3">
+    <div class="flex items-center gap-2">
         {{-- Stats Pills - Hidden on mobile --}}
-        <div class="hidden lg:flex items-center gap-2 rounded-full bg-white px-4 py-2 shadow-sm ring-1 ring-gray-200/50 dark:bg-gray-800 dark:ring-gray-700/50">
+        <div class="hidden lg:flex items-center gap-2 whitespace-nowrap rounded-full bg-white px-3 py-2 shadow-sm ring-1 ring-gray-200/50 dark:bg-gray-800 dark:ring-gray-700/50">
             <div class="flex items-center gap-1.5">
                 <span class="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-100 text-emerald-600 dark:bg-emerald-500/20 dark:text-emerald-400">
                     <x-heroicon-o-check class="h-3 w-3" />
@@ -45,9 +41,9 @@
                 class="relative"
                 @click.outside="open = false"
             >
-                <button type="button" @click="open = ! open" class="btn btn-md" :class="connected ? 'bg-emerald-600 text-white' : 'btn-secondary'" aria-label="Printer termal">
+                <button type="button" @click="open = ! open" class="btn btn-md whitespace-nowrap" :class="connected ? 'bg-emerald-600 text-white' : 'btn-secondary'" aria-label="Printer termal">
                     <x-heroicon-o-printer class="h-4 w-4" />
-                    <span class="hidden sm:inline" x-text="connected ? name : 'Printer'"></span>
+                    <span class="hidden max-w-[7rem] truncate sm:inline" x-text="connected ? name : 'Printer'"></span>
                 </button>
                 <div x-show="open" x-cloak class="absolute right-0 z-50 mt-2 w-80 rounded-xl border border-gray-200 bg-white p-4 text-left text-sm shadow-lg dark:border-gray-700 dark:bg-gray-800">
                     <p class="font-semibold text-gray-900 dark:text-white" x-text="connected ? 'Terhubung: ' + name : 'Printer termal belum terhubung'"></p>
@@ -69,11 +65,11 @@
                     <p x-show="!navigator.usb && !navigator.bluetooth" x-cloak class="mt-2 text-xs text-amber-600">Browser ini tidak mendukung WebUSB atau Web Bluetooth. Pakai Chrome atau Edge.</p>
                 </div>
             </div>
-            <a href="{{ url('/admin/' . filament()->getTenant()?->slug . '/tables-overview') }}" class="btn btn-secondary btn-md">
+            <a href="{{ url('/admin/' . filament()->getTenant()?->slug . '/tables-overview') }}" class="btn btn-secondary btn-md whitespace-nowrap">
                 <x-heroicon-o-archive-box class="h-4 w-4" />
                 <span class="hidden sm:inline">Cek Meja</span>
             </a>
-            <a href="{{ url('/admin/' . filament()->getTenant()?->slug . '/pos') }}" class="btn btn-ghost btn-md">
+            <a href="{{ url('/admin/' . filament()->getTenant()?->slug . '/pos') }}" class="btn btn-ghost btn-md whitespace-nowrap">
                 <x-heroicon-o-arrow-uturn-left class="h-4 w-4" />
                 <span class="hidden sm:inline">Mulai baru</span>
             </a>
