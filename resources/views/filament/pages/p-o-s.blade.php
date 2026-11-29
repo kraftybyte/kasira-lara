@@ -1,82 +1,83 @@
 <x-filament-panels::page>
     <div class="pos-screen">
-    <div class="mb-3">
-        @include('filament.pages.pos-header', ['availableTables' => $this->availableTables, 'activeTables' => $this->activeTables])
-    </div>
-
-    {{-- Active Table Banner --}}
-    @if($this->activeTableId || $this->tableId)
-        <div class="mb-3 rounded-2xl border border-primary-500/20 bg-gradient-to-r from-primary-500/10 to-orange-500/10 p-4">
-            <div class="flex flex-wrap items-center justify-between gap-4">
-                <div class="flex items-center gap-3">
-                    <div class="flex h-12 w-12 items-center justify-center rounded-xl gradient-bg text-white shadow-lg">
-                        @if($this->tableId === 'takeaway')
-                            <x-heroicon-o-shopping-bag class="h-6 w-6" />
-                        @else
-                            <x-heroicon-o-archive-box class="h-6 w-6" />
-                        @endif
-                    </div>
-                    <div>
-                        @if($this->tableId === 'takeaway')
-                            <p class="text-lg font-bold text-gray-900 dark:text-white">Bawa pulang</p>
-                            <p class="text-sm text-primary-600 dark:text-primary-400">Bawa Pulang</p>
-                        @elseif($this->reservation && $this->reservation->status !== 'seated')
-                            <p class="text-lg font-bold text-gray-900 dark:text-white">Reservasi</p>
-                            <p class="text-sm text-primary-600 dark:text-primary-400">{{ $this->reservation->customer_name }} - {{ $this->reservation->guest_count }} orang</p>
-                        @elseif($this->activeTableId)
-                            <p class="text-lg font-bold text-gray-900 dark:text-white">{{ $this->selectedTable?->name ?? 'Meja Aktif' }}</p>
-                            <p class="text-sm text-primary-600 dark:text-primary-400">Bill sedang aktif</p>
-                        @elseif($this->tableId)
-                            <p class="text-lg font-bold text-gray-900 dark:text-white">{{ $this->selectedTable?->name ?? 'Meja Dipilih' }}</p>
-                            <p class="text-sm text-gray-500">Siap menambahkan item</p>
-                        @endif
-                    </div>
-                </div>
-                <div class="flex items-center gap-2">
-                    @if($this->reservation && $this->reservation->status !== 'seated')
-                        <button type="button" wire:click="seatReservation" class="btn btn-primary btn-md">
-                            <x-heroicon-o-user-group class="h-4 w-4" />
-                            Tempatkan Tamu
-                        </button>
-                    @endif
-                    @if($this->activeTableId)
-                        <button type="button" wire:click="saveToTable" @disabled(empty($this->cart)) class="rounded-lg border-2 border-green-500 text-green-600 font-medium px-3 py-1.5 text-sm flex items-center gap-2 hover:bg-green-50 transition-colors">
-                            <x-heroicon-o-check class="h-4 w-4" />
-                            Simpan
-                        </button>
-                    @endif
-                    <button type="button" wire:click="clearTable" class="rounded-lg border-2 border-red-500 text-red-500 font-medium px-3 py-1.5 text-sm flex items-center gap-2 hover:bg-red-50 transition-colors">
-                        <x-heroicon-o-x-mark class="h-4 w-4" />
-                        @if($this->tableId === 'takeaway')
-                            Batal
-                        @else
-                            Tutup Meja
-                        @endif
-                    </button>
-                </div>
-            </div>
-        </div>
-    @endif
-
-    {{-- Bulk Counter Mode Banner --}}
-    @if($this->isBulkCounterMode)
-        <div class="mb-3 rounded-2xl border border-amber-500/20 bg-gradient-to-r from-amber-500/10 to-orange-500/10 p-4">
-            <div class="flex items-center gap-3">
-                <div class="flex h-10 w-10 items-center justify-center rounded-xl gradient-bg text-white shadow-lg">
-                    <x-heroicon-s-banknotes class="h-5 w-5" />
-                </div>
-                <div>
-                    <p class="text-sm font-bold text-gray-900 dark:text-white">Mode Bayar Counter</p>
-                    <p class="text-xs text-amber-600 dark:text-amber-400">Item dari pesanan counter telah dimuat. Selesaikan pembayaran.</p>
-                </div>
-            </div>
-        </div>
-    @endif
-
     <div class="pos-body grid grid-cols-1 gap-3 lg:grid-cols-12">
 
         {{-- PRODUCTS --}}
         <div class="pos-grow lg:col-span-8">
+
+            {{-- Judul, status meja, dan tombol ada di kolom produk supaya keranjang bisa setinggi halaman --}}
+            <div class="mb-3">
+                @include('filament.pages.pos-header', ['availableTables' => $this->availableTables, 'activeTables' => $this->activeTables])
+            </div>
+
+            {{-- Active Table Banner --}}
+            @if($this->activeTableId || $this->tableId)
+                <div class="mb-3 rounded-2xl border border-primary-500/20 bg-gradient-to-r from-primary-500/10 to-orange-500/10 p-4">
+                    <div class="flex flex-wrap items-center justify-between gap-4">
+                        <div class="flex items-center gap-3">
+                            <div class="flex h-12 w-12 items-center justify-center rounded-xl gradient-bg text-white shadow-lg">
+                                @if($this->tableId === 'takeaway')
+                                    <x-heroicon-o-shopping-bag class="h-6 w-6" />
+                                @else
+                                    <x-heroicon-o-archive-box class="h-6 w-6" />
+                                @endif
+                            </div>
+                            <div>
+                                @if($this->tableId === 'takeaway')
+                                    <p class="text-lg font-bold text-gray-900 dark:text-white">Bawa pulang</p>
+                                    <p class="text-sm text-primary-600 dark:text-primary-400">Bawa Pulang</p>
+                                @elseif($this->reservation && $this->reservation->status !== 'seated')
+                                    <p class="text-lg font-bold text-gray-900 dark:text-white">Reservasi</p>
+                                    <p class="text-sm text-primary-600 dark:text-primary-400">{{ $this->reservation->customer_name }} - {{ $this->reservation->guest_count }} orang</p>
+                                @elseif($this->activeTableId)
+                                    <p class="text-lg font-bold text-gray-900 dark:text-white">{{ $this->selectedTable?->name ?? 'Meja Aktif' }}</p>
+                                    <p class="text-sm text-primary-600 dark:text-primary-400">Bill sedang aktif</p>
+                                @elseif($this->tableId)
+                                    <p class="text-lg font-bold text-gray-900 dark:text-white">{{ $this->selectedTable?->name ?? 'Meja Dipilih' }}</p>
+                                    <p class="text-sm text-gray-500">Siap menambahkan item</p>
+                                @endif
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            @if($this->reservation && $this->reservation->status !== 'seated')
+                                <button type="button" wire:click="seatReservation" class="btn btn-primary btn-md">
+                                    <x-heroicon-o-user-group class="h-4 w-4" />
+                                    Tempatkan Tamu
+                                </button>
+                            @endif
+                            @if($this->activeTableId)
+                                <button type="button" wire:click="saveToTable" @disabled(empty($this->cart)) class="rounded-lg border-2 border-green-500 text-green-600 font-medium px-3 py-1.5 text-sm flex items-center gap-2 hover:bg-green-50 transition-colors">
+                                    <x-heroicon-o-check class="h-4 w-4" />
+                                    Simpan
+                                </button>
+                            @endif
+                            <button type="button" wire:click="clearTable" class="rounded-lg border-2 border-red-500 text-red-500 font-medium px-3 py-1.5 text-sm flex items-center gap-2 hover:bg-red-50 transition-colors">
+                                <x-heroicon-o-x-mark class="h-4 w-4" />
+                                @if($this->tableId === 'takeaway')
+                                    Batal
+                                @else
+                                    Tutup Meja
+                                @endif
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            @endif
+
+            {{-- Bulk Counter Mode Banner --}}
+            @if($this->isBulkCounterMode)
+                <div class="mb-3 rounded-2xl border border-amber-500/20 bg-gradient-to-r from-amber-500/10 to-orange-500/10 p-4">
+                    <div class="flex items-center gap-3">
+                        <div class="flex h-10 w-10 items-center justify-center rounded-xl gradient-bg text-white shadow-lg">
+                            <x-heroicon-s-banknotes class="h-5 w-5" />
+                        </div>
+                        <div>
+                            <p class="text-sm font-bold text-gray-900 dark:text-white">Mode Bayar Counter</p>
+                            <p class="text-xs text-amber-600 dark:text-amber-400">Item dari pesanan counter telah dimuat. Selesaikan pembayaran.</p>
+                        </div>
+                    </div>
+                </div>
+            @endif
 
             {{-- Search & Category Filter --}}
             <div class="mb-3 space-y-3">
