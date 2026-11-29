@@ -73,46 +73,6 @@
         </div>
     @endif
 
-    {{-- Active Tables Quick View --}}
-    @if($this->activeTables->count() > 0 && !$this->activeTableId)
-        <div class="mb-4 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-700 dark:bg-gray-900">
-            <div class="mb-3 flex items-center justify-between">
-                <div class="flex items-center gap-3">
-                    <div class="flex h-9 w-9 items-center justify-center rounded-xl gradient-bg text-white shadow-lg">
-                        <x-heroicon-o-archive-box class="h-5 w-5" />
-                    </div>
-                    <span class="text-sm font-bold text-gray-900 dark:text-white">Meja Terpakai</span>
-                    <span class="flex h-6 min-w-6 items-center justify-center rounded-full gradient-bg px-2 text-[10px] font-bold text-white shadow">{{ $this->activeTables->count() }}</span>
-                </div>
-                <a href="{{ url('/admin/' . filament()->getTenant()?->slug . '/tables') }}" class="flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-primary-500 to-orange-500 px-3 py-1.5 text-xs font-semibold text-white shadow-md hover:opacity-90">
-                    <x-heroicon-o-eye class="h-3.5 w-3.5" />
-                    Lihat Semua
-                </a>
-            </div>
-            <div class="flex flex-wrap gap-3">
-                @foreach($this->activeTables as $table)
-                    @php
-                        $tableSales = $table->sales ?? collect();
-                        $unpaidCash = $tableSales->where('status', 'pending')->where('payment_method', 'pending')->sum('grand_total');
-                        $paidOrders = $tableSales->where('status', 'completed')->sum('grand_total');
-                        $hasUnpaidCash = $unpaidCash > 0;
-                    @endphp
-                    <a href="{{ url('/admin/' . filament()->getTenant()?->slug . '/tables-overview?table=' . $table->id) }}" class="flex items-center gap-3 rounded-xl border border-gray-100 bg-gradient-to-br from-gray-50 to-gray-100/50 px-4 py-3 transition-all hover:border-primary-200 hover:shadow-lg dark:border-gray-700 dark:from-gray-800 dark:to-gray-700 dark:hover:border-primary-500/30">
-                        <div class="flex h-8 w-8 items-center justify-center rounded-lg gradient-bg text-white shadow-md">
-                            <x-heroicon-o-archive-box class="h-4 w-4" />
-                        </div>
-                        <span class="text-sm font-semibold text-gray-900 dark:text-white">{{ $table->name }}</span>
-                        @if($hasUnpaidCash)
-                            <span class="rounded-full bg-amber-100 px-2.5 py-1 text-[10px] font-bold text-amber-700 dark:bg-amber-500/20 dark:text-amber-400">Rp {{ number_format($unpaidCash/1000, 0, ',', '.') }}k</span>
-                        @elseif($paidOrders > 0)
-                            <span class="rounded-full gradient-bg px-2.5 py-1 text-[10px] font-bold text-white">Lunas</span>
-                        @endif
-                    </a>
-                @endforeach
-            </div>
-        </div>
-    @endif
-
     <div class="pos-body grid grid-cols-1 gap-3 lg:grid-cols-12">
 
         {{-- PRODUCTS --}}
@@ -234,10 +194,10 @@
         </div>
         {{-- CUSTOMER & CART --}}
         <div class="pos-grow lg:col-span-4">
-            <div class="pos-grow flex flex-col gap-4">
+            <div class="pos-grow pos-side flex flex-col gap-4">
 
                 {{-- CART --}}
-                <div class="pos-grow overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-900">
+                <div class="pos-grow pos-cart overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-900">
                     <div class="flex items-center justify-between border-b border-gray-100 px-4 py-3 dark:border-gray-700">
                         <div class="flex items-center gap-2">
                             <div class="flex h-9 w-9 items-center justify-center rounded-xl bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300">
@@ -310,7 +270,7 @@
                                                     <span class="inline-flex items-center rounded-full bg-emerald-100 px-1.5 py-0.5 text-[10px] font-medium text-emerald-700 dark:bg-emerald-500/30 dark:text-emerald-400">LUNAS</span>
                                                 @endif
                                             </div>
-                                            <p class="text-[11px] text-gray-500">
+                                            <p class="whitespace-nowrap text-[11px] text-gray-500">
                                                 @if($isDuration)
                                                     <span class="text-amber-600 dark:text-amber-400">{{ number_format($item['unit_price'], 0, ',', '.') }}/jam</span>
                                                 @else
@@ -357,7 +317,7 @@
                                 @endif
                             </div>
                         @empty
-                            <div class="py-10 text-center">
+                            <div class="py-4 text-center">
                                 <div class="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-gray-100 dark:bg-gray-800">
                                     <x-heroicon-o-shopping-cart class="h-7 w-7 text-gray-400" />
                                 </div>
@@ -367,7 +327,7 @@
                         @endforelse
                     </div>
                     <div class="border-t border-gray-100/80 px-4 py-3 dark:border-gray-700/50">
-                        <div class="space-y-2">
+                        <div class="space-y-1.5">
                             @php $pricing = $this->pricing(); @endphp
                             @if($pricing['discount'] > 0)
                                 <div class="flex items-center justify-between">
@@ -410,7 +370,7 @@
                             </div>
                         </div>
 
-                        <div class="mt-4">
+                        <div class="mt-3">
                         @if($this->activeTableId)
                             {{-- Checkout Button for Active Table --}}
                             <button type="button" wire:click="openCheckout" class="btn btn-primary btn-lg w-full shadow-lg">

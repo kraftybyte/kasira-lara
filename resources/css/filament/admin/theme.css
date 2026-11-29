@@ -404,6 +404,11 @@ a.fi-ac-btn-action.fi-color-primary {
     .pos-screen .pos-body { flex: 1; min-height: 0; }
     .pos-screen .pos-grow { display: flex; flex-direction: column; flex: 1; min-height: 0; }
     .pos-screen .pos-scroll { flex: 1; min-height: 0; overflow-y: auto; }
+    /* Keranjang: daftar item minimal 6rem (contain: size membuat tinggi minimum kartu = bagian tetap + 6rem, bukan seluruh daftar).
+       Kalau layar terlalu pendek untuk itu, kolom kanan yang menggulir, bukan baris Total dan tombol Bayar yang terpotong. */
+    .pos-screen .pos-side { overflow-y: auto; }
+    .pos-screen .pos-cart { flex: 1 1 auto; min-height: min-content; }
+    .pos-screen .pos-cart .pos-scroll { flex: 1 1 0; min-height: 6rem; contain: size; }
 }
 
 /* ==================== FILAMENT BRAND OVERRIDES (MUST BE LAST) ==================== */
