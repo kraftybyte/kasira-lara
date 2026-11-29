@@ -14,13 +14,21 @@
             </div>
         </div>
         <div class="flex items-center gap-2 shrink-0">
-            <a href="{{ route('reports.ingredients.csv', ['tenant' => $this->tenant?->getRouteKey()]) }}" target="_blank" class="btn btn-secondary btn-md">
-                <x-heroicon-o-arrow-down-tray class="h-4 w-4" />
-                Export Stok
+            <a href="{{ route('reports.ingredients.pdf', ['tenant' => $this->tenant?->getRouteKey()]) }}" target="_blank" class="btn btn-secondary btn-md">
+                <x-heroicon-o-document-arrow-down class="h-4 w-4" />
+                PDF Stok
             </a>
-            <a href="{{ route('reports.ingredients.usage.csv', ['tenant' => $this->tenant?->getRouteKey(), 'startDate' => $startDate, 'endDate' => $endDate]) }}" target="_blank" class="btn btn-secondary btn-md">
+            <a href="{{ route('reports.ingredients.csv', ['tenant' => $this->tenant?->getRouteKey()]) }}" target="_blank" class="btn btn-ghost btn-md">
                 <x-heroicon-o-arrow-down-tray class="h-4 w-4" />
-                Export Penggunaan
+                CSV Stok
+            </a>
+            <a href="{{ route('reports.ingredients.usage.pdf', ['tenant' => $this->tenant?->getRouteKey(), 'startDate' => $startDate, 'endDate' => $endDate]) }}" target="_blank" class="btn btn-secondary btn-md">
+                <x-heroicon-o-document-arrow-down class="h-4 w-4" />
+                PDF Penggunaan
+            </a>
+            <a href="{{ route('reports.ingredients.usage.csv', ['tenant' => $this->tenant?->getRouteKey(), 'startDate' => $startDate, 'endDate' => $endDate]) }}" target="_blank" class="btn btn-ghost btn-md">
+                <x-heroicon-o-arrow-down-tray class="h-4 w-4" />
+                CSV Penggunaan
             </a>
         </div>
     </div>
