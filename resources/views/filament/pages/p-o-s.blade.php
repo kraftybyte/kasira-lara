@@ -332,6 +332,10 @@
                                                     @endif
                                                 </div>
                                             @endif
+                                            @php $lineDiscount = (float) ($this->pricing()['lines'][$productId]['discount'] ?? 0); @endphp
+                                            @if($lineDiscount > 0)
+                                                <p class="mt-1 text-[11px] font-medium text-emerald-600 dark:text-emerald-400">{{ $this->pricing()['lines'][$productId]['promotion_name'] }} − Rp {{ number_format($lineDiscount, 0, ',', '.') }}</p>
+                                            @endif
                                         </div>
                                         @if(!$isCompleted)
                                             <button type="button" wire:click="openModifierModal({{ $baseProductId }})" class="shrink-0 rounded-xl p-2 text-gray-400 transition-all hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-gray-700">
@@ -364,6 +368,17 @@
                     </div>
                     <div class="border-t border-gray-100/80 px-4 py-3 dark:border-gray-700/50">
                         <div class="space-y-2">
+                            @php $pricing = $this->pricing(); @endphp
+                            @if($pricing['discount'] > 0)
+                                <div class="flex items-center justify-between">
+                                    <span class="text-xs text-gray-500">Harga</span>
+                                    <span class="text-sm font-medium text-gray-900 dark:text-white">Rp {{ number_format($pricing['gross'], 0, ',', '.') }}</span>
+                                </div>
+                                <div class="flex items-center justify-between">
+                                    <span class="text-xs text-emerald-600 dark:text-emerald-400">Diskon{{ $pricing['order']['label'] ? ' · '.$pricing['order']['label'] : '' }}</span>
+                                    <span class="text-sm font-medium text-emerald-600 dark:text-emerald-400">− Rp {{ number_format($pricing['discount'], 0, ',', '.') }}</span>
+                                </div>
+                            @endif
                             <div class="flex items-center justify-between">
                                 <span class="text-xs text-gray-500">Subtotal (Sebelum PPN)</span>
                                 <span class="text-sm font-medium text-gray-900 dark:text-white">Rp {{ number_format($this->subtotalBeforeTax, 0, ',', '.') }}</span>
@@ -1199,6 +1214,42 @@
                             @endif
                         @endif
 
+                        {{-- DISKON & VOUCHER --}}
+                        @php $pricing = $this->pricing(); @endphp
+                        <div class="rounded-2xl border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-800">
+                            <label class="mb-2 block text-sm font-semibold text-gray-900 dark:text-white">Diskon & Voucher</label>
+                            <div class="flex gap-2">
+                                <x-filament::input.wrapper class="flex-1">
+                                    <x-filament::input type="number" wire:model.live.debounce.500ms="manualDiscount" min="0" step="any" placeholder="Diskon manual" aria-label="Diskon manual" />
+                                </x-filament::input.wrapper>
+                                <x-filament::input.wrapper class="w-24">
+                                    <x-filament::input.select wire:model.live="manualDiscountType" aria-label="Jenis diskon manual">
+                                        <option value="amount">Rp</option>
+                                        <option value="percent">%</option>
+                                    </x-filament::input.select>
+                                </x-filament::input.wrapper>
+                            </div>
+                            <div class="mt-2 flex gap-2">
+                                @if($appliedVoucher)
+                                    <div class="flex flex-1 items-center justify-between rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm dark:border-emerald-700 dark:bg-emerald-900/20">
+                                        <span class="font-medium text-emerald-700 dark:text-emerald-300">Voucher {{ $appliedVoucher }}</span>
+                                        <button type="button" wire:click="removeVoucher" class="text-xs font-medium text-gray-500 hover:text-red-600">Hapus</button>
+                                    </div>
+                                @else
+                                    <x-filament::input.wrapper class="flex-1">
+                                        <x-filament::input type="text" wire:model="voucherCode" wire:keydown.enter.prevent="applyVoucher" placeholder="Kode voucher" aria-label="Kode voucher" class="uppercase" />
+                                    </x-filament::input.wrapper>
+                                    <button type="button" wire:click="applyVoucher" class="rounded-lg bg-gray-900 px-4 text-sm font-semibold text-white hover:bg-gray-700 dark:bg-gray-700 dark:hover:bg-gray-600">Terapkan</button>
+                                @endif
+                            </div>
+                            @if($voucherMessage || ($appliedVoucher && $pricing['voucher_error']))
+                                <p class="mt-2 text-xs text-red-600 dark:text-red-400">{{ $voucherMessage ?? $pricing['voucher_error'] }}</p>
+                            @endif
+                            @if($pricing['order']['label'] && ! $pricing['order']['is_voucher'])
+                                <p class="mt-2 text-xs text-emerald-600 dark:text-emerald-400">{{ $pricing['order']['label'] }} diterapkan otomatis</p>
+                            @endif
+                        </div>
+
                         {{-- NOTES --}}
                         <div class="rounded-2xl border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-800">
                             <label class="mb-2 block text-sm font-semibold text-gray-900 dark:text-white">Catatan Transaksi</label>
@@ -1213,6 +1264,16 @@
                                 <p class="text-xs font-semibold uppercase tracking-wider text-white/90">Ringkasan</p>
                             </div>
                             <div class="divide-y divide-gray-100 dark:divide-gray-700">
+                                @if($pricing['discount'] > 0)
+                                    <div class="flex items-center justify-between px-4 py-3">
+                                        <span class="text-sm text-gray-600 dark:text-gray-400">Harga</span>
+                                        <span class="font-semibold text-gray-900 dark:text-white">Rp {{ number_format($pricing['gross'], 0, ',', '.') }}</span>
+                                    </div>
+                                    <div class="flex items-center justify-between px-4 py-3">
+                                        <span class="text-sm text-emerald-600 dark:text-emerald-400">Diskon</span>
+                                        <span class="font-semibold text-emerald-600 dark:text-emerald-400">− Rp {{ number_format($pricing['discount'], 0, ',', '.') }}</span>
+                                    </div>
+                                @endif
                                 <div class="flex items-center justify-between px-4 py-3">
                                     <span class="text-sm text-gray-600 dark:text-gray-400">Subtotal</span>
                                     <span class="font-semibold text-gray-900 dark:text-white">Rp {{ number_format($this->subtotalBeforeTax, 0, ',', '.') }}</span>

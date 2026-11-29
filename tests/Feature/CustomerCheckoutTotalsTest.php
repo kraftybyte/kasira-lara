@@ -2,6 +2,7 @@
 
 use App\Models\Category;
 use App\Models\Product;
+use App\Models\Promotion;
 use App\Models\Sale;
 use App\Models\Table;
 use App\Models\Tenant;
@@ -35,7 +36,7 @@ it('stores tax-inclusive prices once for a pay-at-counter order', function () {
     order($tenant, $table, $product, 1)->assertRedirect();
 
     expect(Sale::first())
-        ->subtotal->toBe('100000.00')
+        ->subtotal->toBe('111000.00')
         ->tax->toBe('11000.00')
         ->grand_total->toBe('111000.00');
 });
@@ -49,7 +50,7 @@ it('appends to the pending counter order of the same table and recomputes totals
     expect(Sale::count())->toBe(1)
         ->and(Sale::first()->items()->count())->toBe(2)
         ->and(Sale::first())
-        ->subtotal->toBe('200000.00')
+        ->subtotal->toBe('222000.00')
         ->tax->toBe('22000.00')
         ->grand_total->toBe('222000.00');
 });
@@ -75,4 +76,23 @@ it('leaves no order behind when the gateway refuses to create a QR', function ()
     order($tenant, $table, $product, 1, 'qris')->assertRedirect();
 
     expect(Sale::count())->toBe(0);
+});
+
+it('applies an automatic item promo to a customer order and taxes the discounted amount', function () {
+    [$tenant, $table, $product] = taxedFixture();
+    Promotion::create(['tenant_id' => $tenant->id, 'name' => 'Promo nasi', 'type' => 'percent', 'value' => 10, 'applies_to' => 'items', 'product_id' => $product->id]);
+
+    order($tenant, $table, $product, 1)->assertRedirect();
+
+    $sale = Sale::first();
+    expect($sale)
+        ->subtotal->toBe('111000.00')
+        ->discount->toBe('11100.00')
+        ->tax->toBe('9900.00')
+        ->grand_total->toBe('99900.00')
+        ->and($sale->items()->first())->discount->toBe('11100.00')->total->toBe('99900.00');
+
+    $this->get(route('customer.order.payment', ['tenant' => $tenant->slug, 'table' => $table->id, 'sale' => $sale->id]))
+        ->assertOk()
+        ->assertSee('Diskon');
 });
