@@ -7,6 +7,8 @@ use App\Models\Product;
 use App\Models\Sale;
 use App\Models\SaleItem;
 use App\Models\Tenant;
+use App\Models\TenantSetting;
+use App\Services\ReceiptText;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -29,31 +31,61 @@ class ReportExportController extends Controller
 
         $sales = $this->getSalesQuery($tenantModel, $startDate, $endDate, $statusFilter)
             ->with(['customer', 'user', 'table'])
-            ->get();
+            ->get()
+            ->sortBy('created_at')
+            ->values();
 
-        $pdf = Pdf::loadView('reports.sales-pdf', [
-            'tenant' => $tenantModel,
-            'dateRange' => 'custom',
-            'startDate' => $startDate,
-            'endDate' => $endDate,
+        $byPayment = $sales->groupBy(fn (Sale $sale) => (string) $sale->payment_method)
+            ->map(fn ($group, $method) => ['label' => ReceiptText::methodLabel($method), 'count' => $group->count(), 'amount' => (float) $group->sum('grand_total')])
+            ->sortByDesc('amount')
+            ->values()
+            ->all();
+
+        return $this->pdfResponse('reports.sales-pdf', [
+            'title' => 'Laporan Penjualan',
+            'period' => $this->periodLabel($startDate, $endDate),
+            'statusLabel' => match ($statusFilter) {
+                'cancelled' => 'dibatalkan', 'pending' => 'menunggu pembayaran', default => null
+            },
             'sales' => $sales,
             'stats' => [
-                'totalRevenue' => $sales->sum('grand_total'),
-                'totalProfit' => 0,
-                'profitMargin' => 0,
+                'totalRevenue' => (float) $sales->sum('grand_total'),
+                'totalTax' => (float) $sales->sum('tax'),
                 'totalSales' => $sales->count(),
-                'averageTransaction' => $sales->count() > 0 ? $sales->sum('grand_total') / $sales->count() : 0,
-                'topProducts' => collect(),
-                'salesByPayment' => [],
+                'averageTransaction' => $sales->count() > 0 ? (float) $sales->sum('grand_total') / $sales->count() : 0,
+                'salesByPayment' => $byPayment,
             ],
-        ]);
+        ], $tenantModel, 'laporan-penjualan-'.$startDate.'-'.$endDate.'.pdf', 'landscape');
+    }
 
-        $pdf->setPaper('A4', 'landscape');
+    public function ingredientsPdf(Request $request, string $tenant): Response
+    {
+        $tenantModel = $this->resolveTenant($tenant);
+        $ingredients = $this->ingredientsQuery($tenantModel, (string) $request->query('searchIngredient', ''))->get();
 
-        return response($pdf->output(), 200, [
-            'Content-Type' => 'application/pdf',
-            'Content-Disposition' => 'attachment; filename="laporan-penjualan-'.$tenantModel->name.'-'.$startDate.'.pdf"',
-        ]);
+        return $this->pdfResponse('reports.ingredients-stock-pdf', [
+            'title' => 'Laporan Stok Bahan Baku',
+            'period' => 'Posisi stok per '.$tenantModel->now()->translatedFormat('d F Y H:i'),
+            'ingredients' => $ingredients,
+            'stockValue' => (float) $ingredients->sum(fn (Ingredient $i) => (float) $i->stock * (float) $i->cost_price),
+            'lowCount' => $ingredients->filter(fn (Ingredient $i) => (float) $i->stock > 0 && $i->minimum_stock && (float) $i->stock <= (float) $i->minimum_stock)->count(),
+            'outCount' => $ingredients->filter(fn (Ingredient $i) => (float) $i->stock <= 0)->count(),
+        ], $tenantModel, 'laporan-stok-bahan-'.$tenantModel->now()->format('Y-m-d').'.pdf');
+    }
+
+    public function ingredientsUsagePdf(Request $request, string $tenant): Response
+    {
+        $tenantModel = $this->resolveTenant($tenant);
+        [$startDate, $endDate] = $this->dateRange($request, $tenantModel);
+        [$usage, $salesCount] = $this->ingredientUsage($tenantModel, $startDate, $endDate);
+
+        return $this->pdfResponse('reports.ingredients-usage-pdf', [
+            'title' => 'Laporan Penggunaan Bahan Baku',
+            'period' => $this->periodLabel($startDate, $endDate),
+            'usage' => $usage,
+            'usageValue' => (float) array_sum(array_map(fn (array $i) => $i['used'] * $i['cost'], $usage)),
+            'salesCount' => $salesCount,
+        ], $tenantModel, 'laporan-penggunaan-bahan-'.$startDate.'-'.$endDate.'.pdf');
     }
 
     public function salesCsv(Request $request, string $tenant): Response
@@ -106,18 +138,7 @@ class ReportExportController extends Controller
     {
         $tenantModel = $this->resolveTenant($tenant);
 
-        $searchIngredient = $request->query('searchIngredient', '');
-
-        $query = Ingredient::query()
-            ->with('supplier')
-            ->where('tenant_id', $tenantModel->id)
-            ->where('is_active', true);
-
-        if (! empty($searchIngredient)) {
-            $query->where('name', 'like', '%'.$searchIngredient.'%');
-        }
-
-        $ingredients = $query->orderBy('name')->get();
+        $ingredients = $this->ingredientsQuery($tenantModel, (string) $request->query('searchIngredient', ''))->get();
 
         $filename = 'laporan-bahan-baku-'.$tenantModel->name.'-'.now()->format('Y-m-d-His').'.csv';
 
@@ -157,57 +178,7 @@ class ReportExportController extends Controller
 
         [$startDate, $endDate] = $this->dateRange($request, $tenantModel);
 
-        // Get sales in date range
-        $sales = Sale::query()
-            ->where('tenant_id', $tenantModel->id)
-            ->whereBetween('created_at', [
-                $tenantModel->dayStart($startDate),
-                $tenantModel->dayEnd($endDate),
-            ])
-            ->where('status', 'completed')
-            ->pluck('id');
-
-        if ($sales->isEmpty()) {
-            $sales = collect([0]);
-        }
-
-        // Jumlah terjual per produk dalam satu query, lalu resep produk-produk itu dalam satu query lagi
-        $qtyByProduct = SaleItem::whereIn('sale_id', $sales)
-            ->whereNotNull('product_id')
-            ->groupBy('product_id')
-            ->selectRaw('product_id, SUM(quantity) AS qty')
-            ->pluck('qty', 'product_id');
-
-        $usage = [];
-        foreach (Product::with('ingredients.supplier')->whereIn('id', $qtyByProduct->keys())->get() as $product) {
-            if ($product->ingredients->isEmpty()) {
-                continue;
-            }
-
-            $totalQty = (float) $qtyByProduct[$product->id];
-
-            foreach ($product->ingredients as $ingredient) {
-                $used = (float) $ingredient->pivot->quantity * $totalQty;
-                $key = $ingredient->id;
-
-                if (isset($usage[$key])) {
-                    $usage[$key]['used'] += $used;
-                    $usage[$key]['products'][] = $product->name;
-                } else {
-                    $usage[$key] = [
-                        'name' => $ingredient->name,
-                        'supplier' => $ingredient->supplier?->name,
-                        'unit' => $ingredient->unit,
-                        'stock' => (float) $ingredient->stock,
-                        'used' => $used,
-                        'products' => [$product->name],
-                    ];
-                }
-            }
-        }
-
-        // Sort by usage (highest first)
-        usort($usage, fn ($a, $b) => $b['used'] <=> $a['used']);
+        [$usage] = $this->ingredientUsage($tenantModel, $startDate, $endDate);
 
         $filename = 'laporan-penggunaan-bahan-'.$tenantModel->name.'-'.now()->format('Y-m-d-His').'.csv';
 
@@ -236,6 +207,105 @@ class ReportExportController extends Controller
     | HELPER METHODS
     |--------------------------------------------------------------------------
     */
+
+    protected function ingredientsQuery(Tenant $tenant, string $search)
+    {
+        return Ingredient::query()
+            ->with('supplier')
+            ->where('tenant_id', $tenant->id)
+            ->where('is_active', true)
+            ->when($search !== '', fn ($q) => $q->where('name', 'like', '%'.$search.'%'))
+            ->orderBy('name');
+    }
+
+    /**
+     * Pemakaian bahan dari resep produk yang terjual (status completed) pada periode, terbanyak dulu.
+     *
+     * @return array{0: array<int, array{name: string, supplier: ?string, unit: string, stock: float, cost: float, used: float, products: array<int, string>}>, 1: int}
+     */
+    protected function ingredientUsage(Tenant $tenant, string $startDate, string $endDate): array
+    {
+        $saleIds = Sale::query()
+            ->where('tenant_id', $tenant->id)
+            ->whereBetween('created_at', [$tenant->dayStart($startDate), $tenant->dayEnd($endDate)])
+            ->where('status', 'completed')
+            ->pluck('id');
+
+        // Jumlah terjual per produk dalam satu query, lalu resep produk-produk itu dalam satu query lagi
+        $qtyByProduct = SaleItem::whereIn('sale_id', $saleIds->isEmpty() ? [0] : $saleIds)
+            ->whereNotNull('product_id')
+            ->groupBy('product_id')
+            ->selectRaw('product_id, SUM(quantity) AS qty')
+            ->pluck('qty', 'product_id');
+
+        $usage = [];
+        foreach (Product::with('ingredients.supplier')->whereIn('id', $qtyByProduct->keys())->get() as $product) {
+            $totalQty = (float) $qtyByProduct[$product->id];
+
+            foreach ($product->ingredients as $ingredient) {
+                $used = (float) $ingredient->pivot->quantity * $totalQty;
+
+                if (isset($usage[$ingredient->id])) {
+                    $usage[$ingredient->id]['used'] += $used;
+                    $usage[$ingredient->id]['products'][] = $product->name;
+                } else {
+                    $usage[$ingredient->id] = [
+                        'name' => $ingredient->name,
+                        'supplier' => $ingredient->supplier?->name,
+                        'unit' => (string) $ingredient->unit,
+                        'stock' => (float) $ingredient->stock,
+                        'cost' => (float) $ingredient->cost_price,
+                        'used' => $used,
+                        'products' => [$product->name],
+                    ];
+                }
+            }
+        }
+
+        usort($usage, fn ($a, $b) => $b['used'] <=> $a['used']);
+
+        return [$usage, $saleIds->count()];
+    }
+
+    protected function periodLabel(string $startDate, string $endDate): string
+    {
+        $start = Carbon::parse($startDate);
+        $end = Carbon::parse($endDate);
+
+        return $start->isSameDay($end)
+            ? $start->translatedFormat('d F Y')
+            : $start->translatedFormat('d F Y').' sampai '.$end->translatedFormat('d F Y');
+    }
+
+    /**
+     * PDF dengan kop toko dan nomor halaman; $data butuh title dan period.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    protected function pdfResponse(string $view, array $data, Tenant $tenant, string $filename, string $orientation = 'portrait'): Response
+    {
+        $setting = TenantSetting::where('tenant_id', $tenant->id)->first();
+
+        $pdf = Pdf::loadView($view, $data + [
+            'tenant' => $tenant,
+            'setting' => $setting,
+            'storeName' => filled($setting?->store_name) ? $setting->store_name : $tenant->name,
+            'timezone' => $tenant->timezone ?? config('app.timezone'),
+            'printedAt' => $tenant->now()->translatedFormat('d F Y H:i'),
+        ]);
+        $pdf->setPaper('A4', $orientation);
+        $pdf->render();
+
+        $canvas = $pdf->getCanvas();
+        $font = $pdf->getDomPDF()->getFontMetrics()->getFont('DejaVu Sans', 'normal');
+        $canvas->page_text($canvas->get_width() / 2 - 40, $canvas->get_height() - 30, 'Halaman {PAGE_NUM} dari {PAGE_COUNT}', $font, 7.5, [0.45, 0.45, 0.45]);
+        $canvas->page_text(34, $canvas->get_height() - 30, $data['title'].' - '.($setting?->store_name ?: $tenant->name), $font, 7.5, [0.6, 0.6, 0.6]);
+
+        return response($pdf->output(), 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'attachment; filename="'.$filename.'"',
+        ]);
+    }
 
     protected function resolveTenant(string $tenant): Tenant
     {

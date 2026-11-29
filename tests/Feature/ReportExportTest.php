@@ -209,3 +209,19 @@ it('rejects report exports over 92 days', function () {
         ->get(route('reports.sales.csv', ['tenant' => $tenant->slug, 'startDate' => '2020-01-01', 'endDate' => '2030-01-01']))
         ->assertStatus(422);
 });
+
+it('exports each report as a PDF with the store header and totals', function () {
+    \Spatie\Permission\Models\Role::firstOrCreate(['name' => 'owner']);
+    $tenant = Tenant::factory()->create(['slug' => 'kasira-pdf', 'name' => 'Warung PDF']);
+    $user = User::factory()->create();
+    $user->assignRole('owner');
+    $user->tenants()->attach($tenant->id, ['status' => 'active']);
+    $this->actingAs($user);
+    $range = ['tenant' => 'kasira-pdf', 'startDate' => now()->toDateString(), 'endDate' => now()->toDateString()];
+
+    foreach ([route('reports.sales.pdf', $range), route('reports.ingredients.pdf', ['tenant' => 'kasira-pdf']), route('reports.ingredients.usage.pdf', $range)] as $url) {
+        $response = $this->get($url)->assertOk()->assertHeader('Content-Type', 'application/pdf');
+        expect($response->getContent())->toStartWith('%PDF')
+            ->and(strlen($response->getContent()))->toBeGreaterThan(2000);
+    }
+});

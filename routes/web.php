@@ -95,6 +95,12 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/admin/{tenant}/reports/sales/csv', [ReportExportController::class, 'salesCsv'])
         ->name('reports.sales.csv');
 
+    Route::get('/admin/{tenant}/reports/ingredients/pdf', [ReportExportController::class, 'ingredientsPdf'])
+        ->name('reports.ingredients.pdf');
+
+    Route::get('/admin/{tenant}/reports/ingredients/usage/pdf', [ReportExportController::class, 'ingredientsUsagePdf'])
+        ->name('reports.ingredients.usage.pdf');
+
     Route::get('/admin/{tenant}/reports/ingredients/csv', [ReportExportController::class, 'ingredientsCsv'])
         ->name('reports.ingredients.csv');
 
