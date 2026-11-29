@@ -28,9 +28,10 @@
 <script>
     // Sidebar rel ikon (mini) jadi bawaan di desktop. Kalau pengguna membukanya, pilihan itu tetap diingat Filament.
     try {
-        if (window.innerWidth >= 1024 && localStorage.getItem('kasira.sidebar.v1') === null) {
-            localStorage.setItem('_x_isOpen', 'false');
-            localStorage.setItem('kasira.sidebar.v1', '1');
+        // Filament 5 menyimpan status sidebar desktop di kunci "isOpenDesktop" (bukan "_x_isOpen" seperti versi lama)
+        if (window.innerWidth >= 1024 && localStorage.getItem('kasira.sidebar.v2') === null) {
+            localStorage.setItem('isOpenDesktop', 'false');
+            localStorage.setItem('kasira.sidebar.v2', '1');
         }
     } catch (e) {}
 </script>

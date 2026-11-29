@@ -237,7 +237,7 @@ class CustomerResource extends Resource
 
                 Tables\Columns\TextColumn::make('total_spent')
                     ->label('Total Belanja')
-                    ->money('IDR')
+                    ->formatStateUsing(fn ($state): string => 'Rp '.number_format((float) $state, 0, ',', '.'))
                     ->sortable(),
 
                 Tables\Columns\TextColumn::make('total_transactions')

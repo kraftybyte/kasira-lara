@@ -109,7 +109,7 @@ class SalesTable
 
                 TextColumn::make('grand_total')
                     ->label('Total')
-                    ->money('IDR')
+                    ->formatStateUsing(fn ($state): string => 'Rp '.number_format((float) $state, 0, ',', '.'))
                     ->sortable(),
 
                 /*

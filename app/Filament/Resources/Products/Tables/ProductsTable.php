@@ -67,7 +67,7 @@ class ProductsTable
 
                 TextColumn::make('selling_price')
                     ->label('Price')
-                    ->money('IDR')
+                    ->formatStateUsing(fn ($state): string => 'Rp '.number_format((float) $state, 0, ',', '.'))
                     ->sortable(),
 
                 TextColumn::make('stock')

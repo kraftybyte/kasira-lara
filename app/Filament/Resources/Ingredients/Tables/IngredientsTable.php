@@ -63,7 +63,7 @@ class IngredientsTable
 
                 TextColumn::make('cost_price')
                     ->label('Harga Beli')
-                    ->money('IDR')
+                    ->formatStateUsing(fn ($state): string => 'Rp '.number_format((float) $state, 0, ',', '.'))
                     ->sortable(),
 
                 IconColumn::make('is_active')
