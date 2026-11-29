@@ -11,6 +11,21 @@
 <meta name="apple-mobile-web-app-title" content="{{ $pwaName }}">
 <link rel="apple-touch-icon" sizes="180x180" href="{{ $pwaIcons[180] }}">
 <script>
+    // Tablet kecil (lebar 600-1023 px): tata letak desktop yang diperkecil, bukan tampilan ponsel yang membingungkan.
+    (() => {
+        const meta = document.querySelector('meta[name="viewport"]');
+        if (! meta) return;
+        const apply = () => {
+            const w = Math.round(window.screen.width);
+            const h = Math.round(window.screen.height);
+            const current = window.matchMedia('(orientation: portrait)').matches ? Math.min(w, h) : Math.max(w, h);
+            meta.setAttribute('content', current >= 600 && current < 1024 ? 'width=1024' : 'width=device-width, initial-scale=1');
+        };
+        apply();
+        window.addEventListener('orientationchange', () => setTimeout(apply, 50));
+    })();
+</script>
+<script>
     // Sidebar rel ikon (mini) jadi bawaan di desktop. Kalau pengguna membukanya, pilihan itu tetap diingat Filament.
     try {
         if (window.innerWidth >= 1024 && localStorage.getItem('kasira.sidebar.v1') === null) {
