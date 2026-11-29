@@ -3,10 +3,10 @@
 namespace App\Filament\Resources\Sales\Schemas;
 
 use Filament\Forms\Components\Radio;
-use Filament\Forms\Components\Section;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
+use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 
 class SaleForm
@@ -20,7 +20,6 @@ class SaleForm
                         Select::make('status')
                             ->label('Status')
                             ->options([
-                                'open' => 'Open - Belum Bayar',
                                 'pending' => 'Pending - Menunggu Pembayaran',
                                 'completed' => 'Completed - Lunas',
                                 'cancelled' => 'Cancelled - Dibatalkan',
@@ -44,8 +43,9 @@ class SaleForm
                         Radio::make('payment_status')
                             ->label('Status Pembayaran')
                             ->options([
-                                'unpaid' => 'Belum Bayar',
+                                'pending' => 'Belum Bayar',
                                 'paid' => 'Lunas',
+                                'failed' => 'Gagal / Kedaluwarsa',
                             ]),
                     ]),
 
