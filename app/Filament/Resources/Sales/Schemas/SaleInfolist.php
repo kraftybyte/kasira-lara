@@ -97,7 +97,7 @@ class SaleInfolist
                             ->label('Metode')
                             ->html()
                             ->columnSpanFull()
-                            ->formatStateUsing(fn ($state, $record) => self::renderPaymentMethods($record)),
+                            ->state(fn ($record) => self::renderPaymentMethods($record)),
                     ])
                     ->columns(3),
 
