@@ -60,7 +60,7 @@
     </div>
 
     {{-- Stats Grid --}}
-    <div class="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+    <div class="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
         {{-- Total Revenue --}}
         <div class="card-hover p-4">
             <div class="flex items-start gap-3">
@@ -69,7 +69,7 @@
                 </div>
                 <div class="min-w-0 flex-1">
                     <p class="text-[10px] font-medium text-gray-500 dark:text-gray-400">Total Penjualan</p>
-                    <p class="text-lg font-bold text-gray-900 dark:text-white leading-tight truncate" title="Rp {{ number_format($this->totalRevenue, 0, ',', '.') }}">Rp {{ number_format($this->totalRevenue, 0, ',', '.') }}</p>
+                    <p class="text-lg font-bold text-gray-900 dark:text-white leading-tight break-words" title="Rp {{ number_format($this->totalRevenue, 0, ',', '.') }}">Rp {{ number_format($this->totalRevenue, 0, ',', '.') }}</p>
                 </div>
             </div>
         </div>
@@ -95,7 +95,7 @@
                 </div>
                 <div class="min-w-0 flex-1">
                     <p class="text-[10px] font-medium text-gray-500 dark:text-gray-400">Profit</p>
-                    <p class="text-lg font-bold text-gray-900 dark:text-white leading-tight truncate" title="Rp {{ number_format($this->totalProfit, 0, ',', '.') }}">Rp {{ number_format($this->totalProfit, 0, ',', '.') }}</p>
+                    <p class="text-lg font-bold text-gray-900 dark:text-white leading-tight break-words" title="Rp {{ number_format($this->totalProfit, 0, ',', '.') }}">Rp {{ number_format($this->totalProfit, 0, ',', '.') }}</p>
                     <p class="text-[10px] text-gray-500 leading-tight">Margin: {{ number_format($this->profitMargin, 1) }}%</p>
                 </div>
             </div>
@@ -109,7 +109,7 @@
                 </div>
                 <div class="min-w-0 flex-1">
                     <p class="text-[10px] font-medium text-gray-500 dark:text-gray-400">Rata-rata</p>
-                    <p class="text-lg font-bold text-gray-900 dark:text-white leading-tight truncate" title="Rp {{ number_format($this->averageTransaction, 0, ',', '.') }}">Rp {{ number_format($this->averageTransaction, 0, ',', '.') }}</p>
+                    <p class="text-lg font-bold text-gray-900 dark:text-white leading-tight break-words" title="Rp {{ number_format($this->averageTransaction, 0, ',', '.') }}">Rp {{ number_format($this->averageTransaction, 0, ',', '.') }}</p>
                 </div>
             </div>
         </div>
@@ -122,7 +122,7 @@
                 </div>
                 <div class="min-w-0 flex-1">
                     <p class="text-[10px] font-medium text-gray-500 dark:text-gray-400">Total PPN</p>
-                    <p class="text-lg font-bold text-gray-900 dark:text-white leading-tight truncate" title="Rp {{ number_format($this->totalTax, 0, ',', '.') }}">Rp {{ number_format($this->totalTax, 0, ',', '.') }}</p>
+                    <p class="text-lg font-bold text-gray-900 dark:text-white leading-tight break-words" title="Rp {{ number_format($this->totalTax, 0, ',', '.') }}">Rp {{ number_format($this->totalTax, 0, ',', '.') }}</p>
                 </div>
             </div>
         </div>
@@ -234,7 +234,7 @@
     </div>
 
     {{-- Payment Methods --}}
-    <div class="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+    <div class="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
         @foreach($this->salesByPaymentMethod as $method => $data)
             @php
                 $colorClasses = match($data['color'] ?? 'gray') {

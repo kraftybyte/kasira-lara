@@ -37,7 +37,7 @@
                 @endif
             </p>
         </div>
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2">
             <span class="whitespace-nowrap {{ $display ? 'mr-2 text-2xl font-bold text-white' : 'text-sm font-medium text-gray-500 dark:text-gray-400' }}">{{ $this->getTenant()?->now()->format('H:i') }} {{ $this->getTenant()?->timezoneLabel() }}</span>
             <button type="button" x-show="! audio" x-cloak @click="enableSound()" class="btn btn-secondary btn-md">
                 <x-heroicon-o-bell-alert class="h-4 w-4" />

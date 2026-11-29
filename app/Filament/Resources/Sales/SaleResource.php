@@ -54,9 +54,10 @@ class SaleResource extends Resource
         return [
             'index' => ListSales::route('/'),
             'create' => CreateSale::route('/create'),
+            // Rute statis harus terdaftar sebelum /{record}, kalau tidak /cash-report ditangkap halaman view dan jadi 404
+            'cash-report' => DailySummary::route('/cash-report'),
             'view' => ViewSale::route('/{record}'),
             'edit' => EditSale::route('/{record}/edit'),
-            'cash-report' => DailySummary::route('/cash-report'),
         ];
     }
 }
