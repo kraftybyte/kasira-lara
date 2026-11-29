@@ -1,9 +1,10 @@
 <x-filament-panels::page>
-    <div class="pos-screen">
+    {{-- Di tablet/laptop sempit (<1280px) sidebar otomatis dilipat jadi rel ikon: keranjang butuh lebarnya. Pengguna tetap bisa membukanya lagi. --}}
+    <div class="pos-screen" x-data x-init="if (window.innerWidth >= 1024 && window.innerWidth < 1280 && $store.sidebar.isOpen) { $store.sidebar.close() }">
     <div class="pos-body grid grid-cols-1 gap-3 lg:grid-cols-12">
 
         {{-- PRODUCTS --}}
-        <div class="pos-grow lg:col-span-8">
+        <div class="pos-grow lg:col-span-7 xl:col-span-8">
 
             {{-- Judul, status meja, dan tombol ada di kolom produk supaya keranjang bisa setinggi halaman --}}
             <div class="mb-3">
@@ -133,7 +134,7 @@
                             <span>Memuat produk...</span>
                         </div>
                     </div>
-                    <div class="grid auto-rows-max content-start grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-4 pos-scroll overflow-y-auto">
+                    <div class="grid auto-rows-max content-start grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 pos-scroll overflow-y-auto">
                         @forelse ($this->products as $product)
                             <button
                                 type="button"
@@ -194,11 +195,11 @@
             </div>
         </div>
         {{-- CUSTOMER & CART --}}
-        <div class="pos-grow lg:col-span-4">
+        <div class="pos-grow pb-20 lg:col-span-5 lg:pb-0 xl:col-span-4">
             <div class="pos-grow pos-side flex flex-col gap-4">
 
                 {{-- CART --}}
-                <div class="pos-grow pos-cart overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-900">
+                <div id="pos-cart" class="pos-grow pos-cart overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-900">
                     <div class="flex items-center justify-between border-b border-gray-100 px-4 py-3 dark:border-gray-700">
                         <div class="flex items-center gap-2">
                             <div class="flex h-9 w-9 items-center justify-center rounded-xl bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300">
@@ -249,7 +250,7 @@
                                 $isVariant = $item['is_variant'] ?? false;
                                 $isCompleted = $item['is_completed'] ?? false;
                             @endphp
-                            <div wire:key="cart-item-{{ $productId }}" class="mb-2 flex items-start gap-3 rounded-2xl border border-gray-100 bg-gray-50/50 p-3 dark:border-gray-700/50 dark:bg-gray-800/50 {{ $isDuration ? 'border-amber-200 dark:border-amber-700/50' : '' }} {{ $isCompleted ? 'border-primary-200 dark:border-primary-700/50 bg-primary-50/30 dark:bg-primary-500/10' : '' }}">
+                            <div wire:key="cart-item-{{ $productId }}" class="mb-2 flex flex-wrap items-start gap-3 rounded-2xl border border-gray-100 bg-gray-50/50 p-3 dark:border-gray-700/50 dark:bg-gray-800/50 {{ $isDuration ? 'border-amber-200 dark:border-amber-700/50' : '' }} {{ $isCompleted ? 'border-primary-200 dark:border-primary-700/50 bg-primary-50/30 dark:bg-primary-500/10' : '' }}">
                                 <div class="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl {{ $isDuration ? 'gradient-bg' : 'bg-gray-100 dark:bg-gray-700' }}">
                                     @if($cartProduct?->image)
                                         <img src="{{ Storage::disk('public')->url($cartProduct->image) }}" alt="{{ $item['product_name'] }}" class="h-full w-full object-cover">
@@ -257,7 +258,7 @@
                                         <x-heroicon-o-clock class="h-5 w-5 {{ $isDuration ? 'text-white' : 'text-gray-400' }}" />
                                     @endif
                                 </div>
-                                <div class="min-w-0 flex-1">
+                                <div class="min-w-[7rem] flex-1">
                                     <div class="flex items-start justify-between gap-2">
                                         <div class="flex-1 min-w-0">
                                             <div class="flex items-center gap-1">
@@ -306,7 +307,7 @@
                                     </div>
                                 </div>
                                 @if(!$isCompleted)
-                                <div class="flex items-center gap-2">
+                                <div class="ml-auto flex items-center gap-2">
                                     <button type="button" wire:click="decrementQuantity('{{ $productId }}')" class="btn-qty" aria-label="Kurangi jumlah {{ $item['product_name'] }}">
                                         <x-heroicon-o-minus class="h-3.5 w-3.5" />
                                     </button>
@@ -693,6 +694,20 @@
 
     </div>
     </div>
+    {{-- Ponsel: keranjang ada di bawah daftar produk, jadi ringkasan menempel di bawah layar dengan tombol lompat ke keranjang --}}
+    @if (count($cart) > 0)
+        <div class="fixed inset-x-0 bottom-0 z-30 flex items-center justify-between gap-3 border-t border-gray-200 bg-white px-4 py-3 shadow-lg lg:hidden dark:border-gray-700 dark:bg-gray-900">
+            <div>
+                <p class="text-xs text-gray-500 dark:text-gray-400">{{ $this->cartCount }} item</p>
+                <p class="text-base font-bold text-gray-900 dark:text-white">Rp {{ number_format($this->total, 0, ',', '.') }}</p>
+            </div>
+            <button type="button" onclick="document.getElementById('pos-cart')?.scrollIntoView({ behavior: 'smooth', block: 'start' })" class="btn btn-primary btn-md">
+                <x-heroicon-o-shopping-cart class="h-4 w-4" />
+                Lihat keranjang
+            </button>
+        </div>
+    @endif
+
     @if ($showCheckout)
         <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4" wire:keydown.escape="closeCheckout">
             <div class="flex w-full max-w-lg flex-col overflow-hidden rounded-3xl bg-white shadow-xl dark:bg-gray-900 max-h-[92vh]">
