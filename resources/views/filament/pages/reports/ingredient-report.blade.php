@@ -1,10 +1,10 @@
 <x-filament-panels::page>
 
     {{-- Header --}}
-    <div class="mb-6 flex items-center justify-between">
+    <div class="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div>
-            <h1 class="text-2xl font-bold text-gray-900 dark:text-white">Laporan Bahan Baku</h1>
-            <div class="mt-1.5 flex items-center gap-3">
+            <h1 class="text-xl font-bold text-gray-900 dark:text-white">Laporan Bahan Baku</h1>
+            <div class="mt-1.5 flex flex-wrap items-center gap-2">
                 <span class="inline-flex items-center rounded-full bg-blue-100 px-2.5 py-1 text-xs font-medium text-blue-700 dark:bg-blue-500/20 dark:text-blue-400">
                     {{ $this->tenant?->name ?? 'Tenant' }}
                 </span>
@@ -13,7 +13,7 @@
                 </span>
             </div>
         </div>
-        <div class="flex items-center gap-2 shrink-0">
+        <div class="flex flex-wrap items-center gap-2">
             <a href="{{ route('reports.ingredients.pdf', ['tenant' => $this->tenant?->getRouteKey()]) }}" target="_blank" class="btn btn-secondary btn-md">
                 <x-heroicon-o-document-arrow-down class="h-4 w-4" />
                 PDF Stok

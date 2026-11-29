@@ -53,11 +53,11 @@ class SaleInfolist
                 Section::make('Item Transaksi')
                     ->icon('heroicon-o-shopping-cart')
                     ->schema([
-                        TextEntry::make('items')
-                            ->label('')
+                        TextEntry::make('items_table')
+                            ->hiddenLabel()
                             ->html()
                             ->columnSpanFull()
-                            ->formatStateUsing(fn ($state, $record) => self::renderItemsTable($record)),
+                            ->state(fn ($record) => self::renderItemsTable($record)),
                     ]),
 
                 Section::make('Pembayaran')
@@ -65,31 +65,31 @@ class SaleInfolist
                     ->schema([
                         TextEntry::make('subtotal')
                             ->label('Subtotal')
-                            ->money('IDR'),
+                            ->formatStateUsing(fn ($state): string => 'Rp '.number_format((float) $state, 0, ',', '.')),
 
                         TextEntry::make('tax')
                             ->label('PPN')
-                            ->money('IDR'),
+                            ->formatStateUsing(fn ($state): string => 'Rp '.number_format((float) $state, 0, ',', '.')),
 
                         TextEntry::make('discount')
                             ->label('Diskon')
-                            ->money('IDR'),
+                            ->formatStateUsing(fn ($state): string => 'Rp '.number_format((float) $state, 0, ',', '.')),
 
                         TextEntry::make('grand_total')
                             ->label('Total')
-                            ->money('IDR')
+                            ->formatStateUsing(fn ($state): string => 'Rp '.number_format((float) $state, 0, ',', '.'))
                             ->weight('bold')
                             ->color('danger'),
 
                         TextEntry::make('paid_amount')
                             ->label('Dibayar')
-                            ->money('IDR')
+                            ->formatStateUsing(fn ($state): string => 'Rp '.number_format((float) $state, 0, ',', '.'))
                             ->weight('bold')
                             ->color('success'),
 
                         TextEntry::make('change_amount')
                             ->label('Kembalian')
-                            ->money('IDR')
+                            ->formatStateUsing(fn ($state): string => 'Rp '.number_format((float) $state, 0, ',', '.'))
                             ->weight('bold')
                             ->color('warning'),
 

@@ -244,10 +244,10 @@
                     @endif
 
                     {{-- Actions --}}
-                    <div class="flex gap-2">
+                    <div class="flex flex-wrap gap-2">
                         <button
                             wire:click="$dispatch('showOrderDetails', { tableId: {{ $table->id }}, tableName: '{{ $table->name }}' })"
-                            class="btn btn-secondary btn-sm flex-1">
+                            class="btn btn-secondary btn-sm min-w-[5rem] flex-1">
                             <x-heroicon-o-eye class="h-4 w-4" />
                             <span class="hidden sm:inline">Lihat</span>
                         </button>

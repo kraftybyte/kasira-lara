@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Sales\Pages;
 
+use App\Filament\Resources\Sales\SaleResource;
 use App\Models\Sale;
 use Filament\Actions\Action;
 use Filament\Facades\Filament;
@@ -10,7 +11,7 @@ use Illuminate\Database\Eloquent\Collection;
 
 class DailySummary extends ListRecords
 {
-    protected static string $resource = \App\Filament\Resources\Sales\SaleResource::class;
+    protected static string $resource = SaleResource::class;
 
     protected static ?string $title = 'Laporan Kas Harian';
 
