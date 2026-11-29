@@ -104,7 +104,7 @@
                     <button
                         type="button"
                         wire:click="$set('selectedCategoryId', null)"
-                        class="{{ is_null($this->selectedCategoryId) ? 'bg-gray-900 text-white dark:bg-white dark:text-gray-900' : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 border border-gray-200 dark:border-gray-700' }} shrink-0 rounded-full px-4 py-2 text-xs font-semibold transition-colors"
+                        class="{{ is_null($this->selectedCategoryId) ? 'gradient-bg text-white shadow-md' : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 border border-gray-200 dark:border-gray-700' }} shrink-0 rounded-full px-4 py-2 text-xs font-semibold transition-colors"
                     >
                         Semua
                     </button>
@@ -112,7 +112,7 @@
                         <button
                             type="button"
                             wire:click="$set('selectedCategoryId', {{ $category->id }})"
-                            class="{{ $this->selectedCategoryId === $category->id ? 'bg-gray-900 text-white dark:bg-white dark:text-gray-900' : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 border border-gray-200 dark:border-gray-700' }} shrink-0 rounded-full px-4 py-2 text-xs font-semibold transition-colors"
+                            class="{{ $this->selectedCategoryId === $category->id ? 'gradient-bg text-white shadow-md' : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 border border-gray-200 dark:border-gray-700' }} shrink-0 rounded-full px-4 py-2 text-xs font-semibold transition-colors"
                         >
                             {{ $category->name }}
                         </button>
@@ -327,8 +327,23 @@
                         @endforelse
                     </div>
                     <div class="border-t border-gray-100/80 px-4 py-3 dark:border-gray-700/50">
+                        @php $pricing = $this->pricing(); @endphp
+                        {{-- Voucher langsung dari keranjang; state-nya sama dengan kotak di layar bayar --}}
+                        <div class="mb-2 flex items-center gap-2">
+                            @if($appliedVoucher)
+                                <div class="flex flex-1 items-center justify-between rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-sm dark:border-emerald-700 dark:bg-emerald-900/20">
+                                    <span class="font-medium text-emerald-700 dark:text-emerald-300">Voucher {{ $appliedVoucher }}</span>
+                                    <button type="button" wire:click="removeVoucher" class="text-xs font-medium text-gray-500 hover:text-red-600">Hapus</button>
+                                </div>
+                            @else
+                                <input type="text" wire:model="voucherCode" wire:keydown.enter.prevent="applyVoucher" placeholder="Kode voucher" aria-label="Kode voucher" class="block w-full min-w-0 flex-1 rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-sm uppercase text-gray-900 placeholder:normal-case focus:border-primary-400 focus:ring-0 dark:border-gray-700 dark:bg-gray-800 dark:text-white">
+                                <button type="button" wire:click="applyVoucher" class="shrink-0 rounded-lg bg-gray-900 px-3 py-1.5 text-sm font-semibold text-white hover:bg-gray-700 dark:bg-gray-700 dark:hover:bg-gray-600">Terapkan</button>
+                            @endif
+                        </div>
+                        @if($voucherMessage || ($appliedVoucher && $pricing['voucher_error']))
+                            <p class="mb-2 text-xs text-red-600 dark:text-red-400">{{ $voucherMessage ?? $pricing['voucher_error'] }}</p>
+                        @endif
                         <div class="space-y-1.5">
-                            @php $pricing = $this->pricing(); @endphp
                             @if($pricing['discount'] > 0)
                                 <div class="flex items-center justify-between">
                                     <span class="text-xs text-gray-500">Harga</span>
