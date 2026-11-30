@@ -58,6 +58,7 @@ test('super admin sees the sidebar grouped with Indonesian labels', function () 
         'Pengaturan / Pengguna',
         'Pengaturan / Akses',
         'Pengaturan / Pengaturan Aplikasi',
+        'Pengaturan / Paket & Harga',
         'Pengaturan / Tenant',
     ]);
 });

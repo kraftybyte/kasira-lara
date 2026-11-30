@@ -92,6 +92,6 @@ it('keeps everything open on Bisnis and shows the subscription page', function (
     Livewire::test(Subscription::class)
         ->assertSee('Bisnis')
         ->assertSee('Paket Anda')
-        ->assertSee('wa.me/'.config('plans.contact_whatsapp'))
+        ->assertSee('wa.me/'.Plan::settings()['contact_whatsapp'])
         ->assertSee('Tanpa batas waktu');
 });

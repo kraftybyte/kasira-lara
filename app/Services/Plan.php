@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\AppSetting;
 use App\Models\Product;
 use App\Models\Table;
 use App\Models\Tenant;
@@ -16,11 +17,42 @@ final class Plan
     public const FREE = 'gratis';
 
     /**
+     * Bawaan dari config/plans.php ditimpa nilai yang disimpan lewat menu Paket & Harga (app_settings.plans_config).
+     *
+     * @return array{trial_days: int, contact_whatsapp: string, plans: array<string, array<string, mixed>>, feature_labels: array<string, string>}
+     */
+    public static function settings(): array
+    {
+        return once(function (): array {
+            $defaults = config('plans');
+            $override = AppSetting::query()->first()?->plans_config ?? [];
+            $plans = [];
+
+            foreach ($defaults['plans'] as $key => $plan) {
+                $plans[$key] = array_merge($plan, $override['plans'][$key] ?? []);
+                $plans[$key]['limits'] = array_merge($plan['limits'], $override['plans'][$key]['limits'] ?? []);
+            }
+
+            return [
+                'trial_days' => (int) ($override['trial_days'] ?? $defaults['trial_days']),
+                'contact_whatsapp' => (string) (($override['contact_whatsapp'] ?? null) ?: $defaults['contact_whatsapp']),
+                'plans' => $plans,
+                'feature_labels' => $defaults['feature_labels'],
+            ];
+        });
+    }
+
+    /**
      * @return array<string, array<string, mixed>>
      */
     public static function all(): array
     {
-        return config('plans.plans', []);
+        return self::settings()['plans'];
+    }
+
+    public static function trialDays(): int
+    {
+        return self::settings()['trial_days'];
     }
 
     /**
@@ -103,6 +135,6 @@ final class Plan
     {
         $text = rawurlencode("Halo Kasira, saya ingin upgrade paket untuk toko {$tenant->name} ({$tenant->slug}).");
 
-        return 'https://wa.me/'.config('plans.contact_whatsapp').'?text='.$text;
+        return 'https://wa.me/'.self::settings()['contact_whatsapp'].'?text='.$text;
     }
 }

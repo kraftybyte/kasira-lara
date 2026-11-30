@@ -26,7 +26,7 @@
                             @if($expires && $planKey !== \App\Services\Plan::FREE)
                                 Berlaku sampai {{ $expires->translatedFormat('d F Y') }} &middot; <span class="{{ $daysLeft <= 3 ? 'font-semibold text-red-600' : '' }}">{{ $daysLeft }} hari lagi</span>
                             @elseif($expires)
-                                Paket {{ config("plans.plans.{$tenant->plan}.name", $tenant->plan) }} berakhir {{ $expires->translatedFormat('d F Y') }}, sekarang memakai paket Gratis
+                                Paket {{ $plans[$tenant->plan]['name'] ?? $tenant->plan }} berakhir {{ $expires->translatedFormat('d F Y') }}, sekarang memakai paket Gratis
                             @else
                                 Tanpa batas waktu
                             @endif
