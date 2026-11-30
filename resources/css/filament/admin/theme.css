@@ -416,6 +416,12 @@ a.fi-ac-btn-action.fi-color-primary {
 @keyframes pop-in { 0% { transform: scale(.4); opacity: 0 } 60% { transform: scale(1.12); opacity: 1 } 100% { transform: scale(1) } }
 .pop-in { animation: pop-in .45s cubic-bezier(.2, .9, .3, 1.2) both; }
 @media (prefers-reduced-motion: reduce) { .pop-in { animation: none; } }
+/* Layar pelanggan: tiap ganti kondisi (sambutan, pesanan, QR, terima kasih) masuk dengan lembut */
+@keyframes fade-up { from { transform: translateY(14px); opacity: 0 } to { transform: none; opacity: 1 } }
+.fade-up { animation: fade-up .45s ease-out both; }
+@keyframes glow-pulse { 0%, 100% { opacity: .55 } 50% { opacity: 1 } }
+.glow-pulse { animation: glow-pulse 2.4s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .fade-up, .glow-pulse { animation: none; } }
 
 /* ==================== FILAMENT BRAND OVERRIDES (MUST BE LAST) ==================== */
 @import '../../../../vendor/filament/filament/resources/css/theme.css';

@@ -166,6 +166,16 @@ class PromotionEngine
     }
 
     /**
+     * Promo per produk yang berlaku otomatis sekarang (happy hour, promo kategori), untuk layar sambutan.
+     *
+     * @return Collection<int, Promotion>
+     */
+    public function activeItemPromos(): Collection
+    {
+        return $this->available->filter(fn (Promotion $p) => $p->applies_to === 'items' && ! $p->isVoucher())->values();
+    }
+
+    /**
      * Dipanggil di dalam transaksi pembayaran: kunci tiap promo yang dipakai hasil apply() dan cek ulang
      * ketersediaannya (kuota, jadwal) supaya dua kasir tidak melewati kuota bersamaan.
      *
