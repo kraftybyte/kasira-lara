@@ -8,15 +8,17 @@
     {{-- Kepala: identitas toko dan jam --}}
     <div class="flex items-center justify-between gap-4">
         <div class="flex items-center gap-4">
+            {{-- Kalau ada logo, logo saja yang mewakili toko; nama toko tidak diulang sebagai teks --}}
             @if($logoUrl)
-                <img src="{{ $logoUrl }}" alt="" class="h-14 w-auto max-w-[14rem] object-contain">
+                <img src="{{ $logoUrl }}" alt="{{ $storeName }}" class="h-14 w-auto max-w-[14rem] object-contain">
+                <p class="text-sm text-gray-400">{{ $now->translatedFormat('l, d F Y') }}</p>
             @else
                 <div class="flex h-14 w-14 items-center justify-center rounded-2xl gradient-bg text-2xl font-black text-white shadow-lg shadow-red-500/30">{{ mb_substr($storeName, 0, 1) }}</div>
+                <div>
+                    <p class="text-2xl font-bold tracking-tight text-white">{{ $storeName }}</p>
+                    <p class="text-sm text-gray-400">{{ $now->translatedFormat('l, d F Y') }}</p>
+                </div>
             @endif
-            <div>
-                <p class="text-2xl font-bold tracking-tight text-white">{{ $storeName }}</p>
-                <p class="text-sm text-gray-400">{{ $now->translatedFormat('l, d F Y') }}</p>
-            </div>
         </div>
         <span class="text-4xl font-light tabular-nums tracking-tight text-white">{{ $now->format('H:i') }}</span>
     </div>
@@ -57,7 +59,9 @@
                     </div>
                 @endif
                 <p class="mt-10 text-lg font-semibold uppercase tracking-[0.3em] text-gray-400">Selamat datang</p>
-                <h1 class="mt-3 text-6xl font-black tracking-tight text-white">{{ $storeName }}</h1>
+                @unless($logoUrl)
+                    <h1 class="mt-3 text-6xl font-black tracking-tight text-white">{{ $storeName }}</h1>
+                @endunless
                 @if($promos !== [])
                     <div class="mt-10 rounded-3xl border border-white/10 bg-white/5 p-6 text-left backdrop-blur">
                         <p class="text-sm font-semibold uppercase tracking-wider text-orange-300">Promo hari ini</p>
