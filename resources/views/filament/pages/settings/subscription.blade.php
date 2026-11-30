@@ -74,11 +74,13 @@
                     </dl>
                     <div class="mt-auto pt-6">
                         @if($active)
-                            <span class="btn btn-secondary btn-md w-full cursor-default opacity-70">Paket aktif</span>
+                            <span class="btn btn-md w-full cursor-default border-2 border-primary-500 bg-primary-50 text-primary-700 dark:bg-primary-500/10 dark:text-primary-300">
+                                <x-heroicon-s-check-circle class="h-4 w-4" /> Paket aktif
+                            </span>
                         @elseif($index > $activeIndex)
                             <a href="{{ $upgradeUrl }}" target="_blank" class="btn btn-primary btn-md w-full">Upgrade ke {{ $plan['name'] }}</a>
                         @else
-                            <a href="{{ $upgradeUrl }}" target="_blank" class="btn btn-ghost btn-md w-full">Hubungi kami</a>
+                            <a href="{{ $upgradeUrl }}" target="_blank" class="btn btn-md w-full border-2 border-gray-300 bg-white text-gray-700 hover:border-gray-400 hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-200 dark:hover:bg-gray-800">Hubungi kami</a>
                         @endif
                     </div>
                 </div>
@@ -88,31 +90,31 @@
         {{-- Perbandingan fitur --}}
         <div class="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-900">
             <div class="overflow-x-auto">
-                <table class="w-full text-sm">
+                <table class="w-full border-collapse text-sm">
                     <thead>
-                        <tr class="border-b border-gray-100 bg-gray-50 text-left dark:border-gray-800 dark:bg-gray-800/60">
-                            <th class="px-6 py-3 font-semibold text-gray-700 dark:text-gray-300">Fitur</th>
+                        <tr class="bg-gray-50 text-left dark:bg-gray-800/60">
+                            <th class="border-b-2 border-gray-200 px-6 py-3 font-semibold text-gray-700 dark:border-gray-700 dark:text-gray-300">Fitur</th>
                             @foreach($plans as $key => $plan)
-                                <th class="px-4 py-3 text-center font-semibold {{ $key === $planKey ? 'text-primary-600' : 'text-gray-700 dark:text-gray-300' }}">{{ $plan['name'] }}</th>
+                                <th class="border-b-2 border-l border-gray-200 px-4 py-3 text-center font-semibold dark:border-gray-700 {{ $key === $planKey ? 'bg-primary-50 text-primary-700 dark:bg-primary-500/10 dark:text-primary-300' : 'text-gray-700 dark:text-gray-300' }}">{{ $plan['name'] }}</th>
                             @endforeach
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-gray-100 dark:divide-gray-800">
+                    <tbody>
                         <tr>
-                            <td class="px-6 py-3 text-gray-700 dark:text-gray-300">POS, struk termal, QRIS, aplikasi PWA</td>
-                            @foreach($plans as $plan)
-                                <td class="px-4 py-3 text-center"><x-heroicon-s-check-circle class="mx-auto h-5 w-5 text-emerald-500" /></td>
+                            <td class="border-b border-gray-200 px-6 py-3 text-gray-700 dark:border-gray-700 dark:text-gray-300">POS, struk termal, QRIS, aplikasi PWA</td>
+                            @foreach($plans as $key => $plan)
+                                <td class="border-b border-l border-gray-200 px-4 py-3 text-center dark:border-gray-700 {{ $key === $planKey ? 'bg-primary-50/50 dark:bg-primary-500/5' : '' }}"><x-heroicon-s-check-circle class="mx-auto h-5 w-5 text-emerald-500" /></td>
                             @endforeach
                         </tr>
                         @foreach($featureLabels as $feature => $label)
                             <tr>
-                                <td class="px-6 py-3 text-gray-700 dark:text-gray-300">{{ $label }}</td>
+                                <td class="border-b border-gray-200 px-6 py-3 text-gray-700 dark:border-gray-700 dark:text-gray-300">{{ $label }}</td>
                                 @foreach($plans as $key => $plan)
-                                    <td class="px-4 py-3 text-center {{ $key === $planKey ? 'bg-primary-50/40 dark:bg-primary-500/5' : '' }}">
+                                    <td class="border-b border-l border-gray-200 px-4 py-3 text-center dark:border-gray-700 {{ $key === $planKey ? 'bg-primary-50/50 dark:bg-primary-500/5' : '' }}">
                                         @if(in_array($feature, $plan['features'], true))
                                             <x-heroicon-s-check-circle class="mx-auto h-5 w-5 text-emerald-500" />
                                         @else
-                                            <span class="text-gray-300 dark:text-gray-600">&mdash;</span>
+                                            <span class="text-gray-400 dark:text-gray-500">&mdash;</span>
                                         @endif
                                     </td>
                                 @endforeach
