@@ -11,6 +11,8 @@ it('reads every shape a file upload column can hold', function () {
     expect(AppSetting::filePath('app-logos/a.png'))->toBe('app-logos/a.png')
         ->and(AppSetting::filePath('{"receipt-logos/b.png":"receipt-logos/b.png"}'))->toBe('receipt-logos/b.png')
         ->and(AppSetting::filePath('["receipt-logos/c.png"]'))->toBe('receipt-logos/c.png')
+        ->and(AppSetting::filePath('{"9b1deb4d-3b7d":"receipt-logos/e.png"}'))->toBe('receipt-logos/e.png')
+        ->and(AppSetting::filePath(['9b1deb4d-3b7d' => 'receipt-logos/f.png']))->toBe('receipt-logos/f.png')
         ->and(AppSetting::filePath(['receipt-logos/d.png']))->toBe('receipt-logos/d.png')
         ->and(AppSetting::filePath('[]'))->toBeNull()
         ->and(AppSetting::filePath('{}'))->toBeNull()
