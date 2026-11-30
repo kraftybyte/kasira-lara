@@ -24,6 +24,9 @@ class Tenant extends Model
         'timezone',
         'currency',
         'is_active',
+        'plan',
+        'plan_expires_at',
+        'plan_trial',
     ];
 
     protected function casts(): array
@@ -38,6 +41,8 @@ class Tenant extends Model
             'timezone' => 'string',
             'currency' => 'string',
             'is_active' => 'boolean',
+            'plan_expires_at' => 'datetime',
+            'plan_trial' => 'boolean',
             'created_at' => 'datetime',
             'updated_at' => 'datetime',
             'deleted_at' => 'datetime',
@@ -55,6 +60,13 @@ class Tenant extends Model
         static::creating(function (self $tenant) {
             if (empty($tenant->slug) && ! empty($tenant->name)) {
                 $tenant->slug = Str::slug($tenant->name);
+            }
+
+            // Tenant baru mulai dengan masa coba Pro; habis masa coba otomatis jadi Gratis (lihat App\Services\Plan)
+            if (empty($tenant->plan)) {
+                $tenant->plan = 'pro';
+                $tenant->plan_trial = true;
+                $tenant->plan_expires_at = now()->addDays((int) config('plans.trial_days', 14));
             }
         });
     }

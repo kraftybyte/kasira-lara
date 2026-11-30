@@ -7,6 +7,7 @@ use App\Models\Product;
 use App\Models\Sale;
 use App\Models\SaleItem;
 use App\Models\Tenant;
+use App\Services\Plan;
 use BackedEnum;
 use Carbon\Carbon;
 use Filament\Facades\Filament;
@@ -36,7 +37,7 @@ class IngredientReport extends Page
         $user = auth()->user();
 
         // Only: super_admin, owner, kepala_toko can access Ingredient Report
-        return $user->hasAnyRole(['super_admin', 'owner', 'kepala_toko']);
+        return $user->hasAnyRole(['super_admin', 'owner', 'kepala_toko']) && Plan::allows(Filament::getTenant(), 'ingredients');
     }
 
     /*

@@ -14,6 +14,7 @@
                 </span>
             </div>
         </div>
+        @if(\App\Services\Plan::allows(filament()->getTenant(), 'exports'))
         <div class="flex items-center gap-2">
             <a href="{{ route('reports.sales.pdf', ['tenant' => $this->tenant?->getRouteKey(), 'startDate' => $startDate, 'endDate' => $endDate, 'statusFilter' => $statusFilter]) }}" target="_blank" class="btn btn-secondary btn-md">
                 <x-heroicon-o-document-arrow-down class="h-4 w-4" />
@@ -24,6 +25,7 @@
                 CSV
             </a>
         </div>
+        @endif
     </div>
 
     {{-- Date Range & Filters --}}

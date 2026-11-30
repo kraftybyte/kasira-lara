@@ -54,6 +54,7 @@ test('super admin sees the sidebar grouped with Indonesian labels', function () 
         'Laporan / Laporan Penjualan',
         'Laporan / Laporan Bahan Baku',
         'Pengaturan / Pengaturan Toko',
+        'Pengaturan / Langganan',
         'Pengaturan / Pengguna',
         'Pengaturan / Akses',
         'Pengaturan / Pengaturan Aplikasi',

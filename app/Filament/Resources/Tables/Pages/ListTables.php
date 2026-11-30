@@ -4,12 +4,15 @@ namespace App\Filament\Resources\Tables\Pages;
 
 use App\Filament\Pages\Tables\TablesOverview;
 use App\Filament\Resources\Tables\TableResource;
+use App\Services\Plan;
 use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
+use Filament\Facades\Filament;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
+use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ListRecords;
 
 class ListTables extends ListRecords
@@ -25,6 +28,12 @@ class ListTables extends ListRecords
                 ->color('gray')
                 ->url(TablesOverview::getUrl()),
             CreateAction::make()
+                ->before(function (CreateAction $action): void {
+                    if ($message = Plan::limitExceeded(Filament::getTenant(), 'tables')) {
+                        Notification::make()->title($message)->danger()->send();
+                        $action->halt();
+                    }
+                })
                 ->label('Tambah Meja')
                 ->slideOver(false)
                 ->modalHeading('Tambah Meja Baru')

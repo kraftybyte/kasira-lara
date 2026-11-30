@@ -8,7 +8,9 @@ use App\Filament\Resources\Ingredients\Pages\ListIngredients;
 use App\Filament\Resources\Ingredients\Schemas\IngredientForm;
 use App\Filament\Resources\Ingredients\Tables\IngredientsTable;
 use App\Models\Ingredient;
+use App\Services\Plan;
 use BackedEnum;
+use Filament\Facades\Filament;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
@@ -48,6 +50,14 @@ class IngredientResource extends Resource
         return [
             //
         ];
+    }
+
+    /**
+     * Bahan baku termasuk fitur paket berbayar; izin Shield tetap berlaku di atasnya.
+     */
+    public static function canViewAny(): bool
+    {
+        return parent::canViewAny() && Plan::allows(Filament::getTenant(), 'ingredients');
     }
 
     public static function getPages(): array

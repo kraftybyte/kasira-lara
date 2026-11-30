@@ -8,7 +8,9 @@ use App\Filament\Resources\Promotions\Pages\ListPromotions;
 use App\Filament\Resources\Promotions\Schemas\PromotionForm;
 use App\Filament\Resources\Promotions\Tables\PromotionsTable;
 use App\Models\Promotion;
+use App\Services\Plan;
 use BackedEnum;
+use Filament\Facades\Filament;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
@@ -55,7 +57,7 @@ class PromotionResource extends Resource
      */
     protected static function managesPromotions(): bool
     {
-        return (bool) auth()->user()?->hasAnyRole(['super_admin', 'owner', 'kepala_toko']);
+        return (bool) auth()->user()?->hasAnyRole(['super_admin', 'owner', 'kepala_toko']) && Plan::allows(Filament::getTenant(), 'promos');
     }
 
     public static function canViewAny(): bool

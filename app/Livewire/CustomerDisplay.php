@@ -5,6 +5,7 @@ namespace App\Livewire;
 use App\Models\Product;
 use App\Models\Tenant;
 use App\Models\TenantSetting;
+use App\Services\Plan;
 use App\Services\PromotionEngine;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Cache;
@@ -32,6 +33,7 @@ class CustomerDisplay extends Component
         $expected = $tenantModel ? TenantSetting::where('tenant_id', $tenantModel->id)->value('customer_display_token') : null;
 
         abort_unless($tenantModel && filled($expected) && hash_equals((string) $expected, $token), 404);
+        abort_unless(Plan::allows($tenantModel, 'customer_display'), 404);
 
         $this->tenantId = (int) $tenantModel->id;
         $this->userId = $user;

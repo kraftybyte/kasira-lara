@@ -5,6 +5,7 @@ namespace App\Livewire;
 use App\Models\Tenant;
 use App\Models\TenantSetting;
 use App\Services\KitchenBoard;
+use App\Services\Plan;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
@@ -29,6 +30,7 @@ class KitchenDisplay extends Component
         $expected = $tenantModel ? TenantSetting::where('tenant_id', $tenantModel->id)->value('kitchen_display_token') : null;
 
         abort_unless($tenantModel && filled($expected) && hash_equals((string) $expected, $token), 404);
+        abort_unless(Plan::allows($tenantModel, 'kitchen'), 404);
 
         $this->tenantId = (int) $tenantModel->id;
         $this->seenOrderIds = KitchenBoard::pending($this->tenantId)->pluck('id')->all();

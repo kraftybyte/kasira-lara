@@ -3,10 +3,12 @@
 namespace App\Filament\Resources\TenantResource;
 
 use App\Models\Tenant;
+use App\Services\Plan;
 use BackedEnum;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
+use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
@@ -107,6 +109,26 @@ class TenantResource extends Resource
                     ])
                     ->columns(3),
 
+                Section::make('Paket langganan')
+                    ->description('Kedaluwarsa = otomatis turun ke Gratis; kosongkan tanggal untuk tanpa batas.')
+                    ->columns(3)
+                    ->schema([
+                        Select::make('plan')
+                            ->label('Paket')
+                            ->options(collect(config('plans.plans'))->map(fn (array $plan) => $plan['name']))
+                            ->default('pro')
+                            ->required(),
+
+                        DateTimePicker::make('plan_expires_at')
+                            ->label('Berlaku sampai')
+                            ->seconds(false)
+                            ->nullable(),
+
+                        Toggle::make('plan_trial')
+                            ->label('Masa coba')
+                            ->inline(false),
+                    ]),
+
                 Section::make('Status')
                     ->schema([
 
@@ -162,6 +184,18 @@ class TenantResource extends Resource
                 IconColumn::make('is_active')
                     ->label('Aktif')
                     ->boolean(),
+
+                TextColumn::make('plan')
+                    ->label('Paket')
+                    ->badge()
+                    ->formatStateUsing(fn (Tenant $record): string => Plan::name($record).($record->plan_trial ? ' (coba)' : ''))
+                    ->color(fn (Tenant $record): string => Plan::key($record) === Plan::FREE ? 'gray' : 'success'),
+
+                TextColumn::make('plan_expires_at')
+                    ->label('Sampai')
+                    ->dateTime('d M Y')
+                    ->placeholder('Tanpa batas')
+                    ->sortable(),
 
                 TextColumn::make('created_at')
                     ->label('Dibuat')
