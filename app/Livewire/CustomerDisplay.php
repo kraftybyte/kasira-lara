@@ -2,8 +2,10 @@
 
 namespace App\Livewire;
 
+use App\Models\Product;
 use App\Models\Tenant;
 use App\Models\TenantSetting;
+use App\Services\PromotionEngine;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
@@ -46,11 +48,26 @@ class CustomerDisplay extends Component
             $snapshot['status'] = 'idle';
         }
 
+        $images = Product::query()
+            ->whereIn('id', array_column($snapshot['items'], 'product_id'))
+            ->whereNotNull('image')
+            ->pluck('image', 'id')
+            ->map(fn (string $path) => Storage::disk('public')->url($path));
+
+        // Promo untuk layar sambutan; cukup disegarkan tiap menit, layar ini polling tiap 2 detik
+        $promos = Cache::remember("customer-display-promos:{$this->tenantId}", 60, function () use ($tenant): array {
+            $engine = new PromotionEngine($tenant);
+
+            return $engine->activeOrderPromos()->merge($engine->activeItemPromos())->pluck('name')->all();
+        });
+
         return view('livewire.customer-display', [
             'tenant' => $tenant,
             'storeName' => filled($setting?->store_name) ? $setting->store_name : $tenant->name,
             'logoUrl' => filled($setting?->logo) ? Storage::disk('public')->url($setting->logo) : null,
             'snapshot' => $snapshot,
+            'images' => $images,
+            'promos' => $promos,
         ])->title('Layar Pelanggan '.$tenant->name);
     }
 }

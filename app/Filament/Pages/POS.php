@@ -969,6 +969,7 @@ class POS extends Page
 
         foreach ($this->cart as $key => $item) {
             $items[] = [
+                'product_id' => (int) $item['product_id'],
                 'name' => (string) $item['product_name'],
                 'quantity' => (float) $item['quantity'],
                 'unit_price' => (float) $item['unit_price'],
@@ -1720,7 +1721,7 @@ class POS extends Page
             |
             */
 
-            $this->lastPaidDisplay = ['invoice' => $sale->invoice_number, 'total' => $grandTotal, 'paid' => $paidAmount, 'change' => $changeAmount, 'method' => (string) $sale->payment_method, 'at' => time()];
+            $this->lastPaidDisplay = ['invoice' => $sale->invoice_number, 'total' => $grandTotal, 'paid' => $paidAmount, 'change' => $changeAmount, 'method' => (string) $sale->payment_method, 'points' => $pointsEarned, 'at' => time()];
 
             $this->dispatch(
                 'payment-success',
