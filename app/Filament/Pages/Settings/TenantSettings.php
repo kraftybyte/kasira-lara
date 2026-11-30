@@ -21,6 +21,7 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Tabs;
 use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Schemas\Schema;
+use Illuminate\Support\Str;
 use Livewire\Attributes\Locked;
 use UnitEnum;
 
@@ -109,8 +110,10 @@ class TenantSettings extends Page implements HasForms
             'bank_name' => $this->settings->bank_name,
             'bank_account' => $this->settings->bank_account,
             'bank_account_name' => $this->settings->bank_account_name,
-            'logo' => $this->settings->logoPath(),
-            'bank_qr_image' => AppSetting::filePath($this->settings->bank_qr_image),
+            // Halaman ini mengisi $this->data langsung (bukan form->fill), jadi hidrasi FileUpload tidak jalan:
+            // state harus sudah berbentuk [uuid => jalur] seperti yang dipakai komponen
+            'logo' => ($logo = $this->settings->logoPath()) ? [(string) Str::uuid() => $logo] : [],
+            'bank_qr_image' => ($qr = AppSetting::filePath($this->settings->bank_qr_image)) ? [(string) Str::uuid() => $qr] : [],
 
             // Payment Methods Enabled
             'payment_qris_auto' => $this->settings->payment_qris_auto ?? true,

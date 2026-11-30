@@ -1,6 +1,7 @@
 <?php
 
 use App\Filament\Pages\Settings\TenantSettings;
+use App\Models\AppSetting;
 use App\Models\Tenant;
 use App\Models\TenantSetting;
 use App\Models\User;
@@ -69,4 +70,27 @@ test('uploading a store logo stores its path and the customer display shows it',
         ->and(Storage::disk('public')->exists($logo))->toBeTrue();
 
     $this->get("/customer-display/warung-logo-2/tok-logo-2/{$owner->id}")->assertSee('storage/'.$logo);
+});
+
+test('saving the settings keeps an already uploaded logo and QR image', function () {
+    Role::firstOrCreate(['name' => 'owner']);
+    $tenant = Tenant::factory()->create();
+    TenantSetting::create(['tenant_id' => $tenant->id, 'logo' => 'receipt-logos/lama.png', 'bank_qr_image' => '{"receipt-logos/qr.png":"receipt-logos/qr.png"}']);
+    $owner = User::factory()->create();
+    $owner->assignRole('owner');
+    $owner->tenants()->attach($tenant->id, ['status' => 'active']);
+    $this->actingAs($owner);
+    Filament::setTenant($tenant);
+
+    $page = Livewire::test(TenantSettings::class);
+    expect(array_values($page->get('data.logo')))->toBe(['receipt-logos/lama.png']);
+
+    $page
+        ->fillForm(['store_name' => 'Warung Tetap'])
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    $setting = TenantSetting::where('tenant_id', $tenant->id)->firstOrFail();
+    expect($setting->logoPath())->toBe('receipt-logos/lama.png')
+        ->and(AppSetting::filePath($setting->bank_qr_image))->toBe('receipt-logos/qr.png');
 });
