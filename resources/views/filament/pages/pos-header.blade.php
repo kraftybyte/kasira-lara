@@ -15,23 +15,23 @@
         </span>
 
         {{-- Stats Pills - Hidden on mobile --}}
-        <div class="hidden 2xl:flex items-center gap-2 whitespace-nowrap rounded-full bg-white px-3 py-2 shadow-sm ring-1 ring-gray-200/50 dark:bg-gray-800 dark:ring-gray-700/50">
-            <div class="flex items-center gap-1.5">
+        <div class="hidden xl:flex items-center gap-2 whitespace-nowrap rounded-full bg-white px-3 py-2 shadow-sm ring-1 ring-gray-200/50 dark:bg-gray-800 dark:ring-gray-700/50">
+            <div class="flex items-center gap-1.5" title="Meja tersedia" aria-label="{{ $availableTables->count() }} meja tersedia">
                 <span class="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-100 text-emerald-600 dark:bg-emerald-500/20 dark:text-emerald-400">
                     <x-heroicon-o-check class="h-3 w-3" />
                 </span>
                 <span class="text-sm font-bold text-gray-900 dark:text-white">{{ $availableTables->count() }}</span>
-                <span class="text-xs text-gray-500 dark:text-gray-400">Tersedia</span>
+                <span class="hidden text-xs text-gray-500 2xl:inline dark:text-gray-400">Tersedia</span>
             </div>
 
             <div class="h-4 w-px bg-gray-200 dark:bg-gray-700"></div>
 
-            <div class="flex items-center gap-1.5">
+            <div class="flex items-center gap-1.5" title="Meja terpakai" aria-label="{{ $activeTables->count() }} meja terpakai">
                 <span class="flex h-6 w-6 items-center justify-center rounded-full bg-red-100 text-red-600 dark:bg-red-500/20 dark:text-red-400">
                     <x-heroicon-o-users class="h-3 w-3" />
                 </span>
                 <span class="text-sm font-bold text-gray-900 dark:text-white">{{ $activeTables->count() }}</span>
-                <span class="text-xs text-gray-500 dark:text-gray-400">Terpakai</span>
+                <span class="hidden text-xs text-gray-500 2xl:inline dark:text-gray-400">Terpakai</span>
             </div>
         </div>
 
