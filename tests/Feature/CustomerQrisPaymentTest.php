@@ -101,7 +101,7 @@ it('stores the gateway transaction id and QR url when a customer checks out with
     ]);
     Http::fake([
         'api.paywuz.id/v1/payment-methods' => Http::response(['data' => [['code' => 'QRIS', 'limits' => ['minIdr' => 1000]]]], 200),
-        'api.paywuz.id/v1/transactions' => Http::response(['data' => ['id' => 'TRX-9', 'paymentNumber' => '00020101021226QRIS-STRING', 'paymentUrl' => 'https://pay.example/qr', 'status' => 'pending']], 201),
+        'api.paywuz.id/v1/transactions' => Http::response(['data' => ['id' => 'TRX-9', 'paymentNumber' => $qris = '00020101021226'.str_repeat('6700016COM.NOBUBANK.WWW0118936005030000087018', 7).'6304FF31', 'paymentUrl' => 'https://pay.example/qr', 'status' => 'pending']], 201),
     ]);
 
     $this->post(route('customer.order.checkout', ['tenant' => $tenant->slug, 'table' => $table->id]), [
@@ -110,9 +110,11 @@ it('stores the gateway transaction id and QR url when a customer checks out with
         'customer_name' => 'Budi',
     ])->assertRedirect();
 
-    expect(Sale::first())
+    // Isi QRIS asli sekitar 300 karakter; kolomnya harus menampung itu
+    expect(strlen($qris))->toBeGreaterThan(255)
+        ->and(Sale::first())
         ->paywuz_transaction_id->toBe('TRX-9')
-        ->paywuz_qr_url->toBe('00020101021226QRIS-STRING');
+        ->paywuz_qr_url->toBe($qris);
 
     // Payload sesuai dokumen Paywuz: biaya ditanggung di sisi kita, metadata pembayar wajib
     Http::assertSent(fn ($request) => str_ends_with($request->url(), '/v1/transactions')
