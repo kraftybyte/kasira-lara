@@ -7,7 +7,7 @@
     </div>
 
     {{-- Right: Stats + Actions --}}
-    <div class="flex items-center gap-2">
+    <div class="flex flex-wrap items-center gap-2">
         {{-- Status internet: transaksi tidak bisa disimpan saat putus --}}
         <span x-data="{ online: navigator.onLine }" x-on:online.window="online = true" x-on:offline.window="online = false" class="flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium" :class="online ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300' : 'bg-red-100 text-red-700'" :title="online ? 'Terhubung ke internet' : 'Tidak ada internet: transaksi tidak bisa disimpan'">
             <span class="h-2 w-2 rounded-full" :class="online ? 'bg-emerald-500' : 'animate-pulse bg-red-500'"></span>
@@ -74,16 +74,16 @@
             @if($url = $this->customerDisplayUrl())
                 <a href="{{ $url }}" target="_blank" class="btn btn-secondary btn-md whitespace-nowrap" title="Layar pelanggan: buka di tab kedua atau tablet menghadap pembeli">
                     <x-heroicon-o-tv class="h-4 w-4" />
-                    <span class="hidden 2xl:inline">Layar pelanggan</span>
+                    <span class="hidden sm:inline">Layar pelanggan</span>
                 </a>
             @endif
-            <a href="{{ url('/admin/' . filament()->getTenant()?->slug . '/tables-overview') }}" class="btn btn-secondary btn-md whitespace-nowrap">
+            <a href="{{ url('/admin/' . filament()->getTenant()?->slug . '/tables-overview') }}" class="btn btn-secondary btn-md whitespace-nowrap" title="Cek Meja" aria-label="Cek Meja">
                 <x-heroicon-o-archive-box class="h-4 w-4" />
-                <span class="hidden sm:inline">Cek Meja</span>
+                <span class="hidden xl:inline">Cek Meja</span>
             </a>
-            <a href="{{ url('/admin/' . filament()->getTenant()?->slug . '/pos') }}" class="btn btn-ghost btn-md whitespace-nowrap">
+            <a href="{{ url('/admin/' . filament()->getTenant()?->slug . '/pos') }}" class="btn btn-ghost btn-md whitespace-nowrap" title="Mulai baru" aria-label="Mulai baru">
                 <x-heroicon-o-arrow-uturn-left class="h-4 w-4" />
-                <span class="hidden sm:inline">Mulai baru</span>
+                <span class="hidden xl:inline">Mulai baru</span>
             </a>
         </div>
     </div>
