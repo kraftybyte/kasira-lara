@@ -46,13 +46,9 @@ class PwaController extends Controller
     public static function icons(?AppSetting $setting): array
     {
         $default = [180 => asset('pwa/apple-touch-icon-180.png'), 192 => asset('pwa/icon-192.png'), 512 => asset('pwa/icon-512.png')];
-        $logo = $setting?->app_logo;
+        $logo = AppSetting::filePath($setting?->app_logo);
 
-        if (is_string($logo) && is_array($decoded = json_decode($logo, true)) && $decoded !== []) {
-            $logo = array_key_first($decoded);
-        }
-
-        if (! is_string($logo) || $logo === '' || ! Storage::disk('public')->exists($logo) || ! function_exists('imagecreatefromstring')) {
+        if ($logo === null || ! Storage::disk('public')->exists($logo) || ! function_exists('imagecreatefromstring')) {
             return $default;
         }
 

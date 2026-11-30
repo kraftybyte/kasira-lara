@@ -8,6 +8,14 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class TenantSetting extends Model
 {
+    /**
+     * Jalur logo toko yang bersih (lihat AppSetting::filePath); null kalau belum diunggah.
+     */
+    public function logoPath(): ?string
+    {
+        return AppSetting::filePath($this->logo);
+    }
+
     protected $fillable = [
         'tenant_id',
 

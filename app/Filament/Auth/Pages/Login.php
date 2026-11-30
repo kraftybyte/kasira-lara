@@ -15,26 +15,9 @@ class Login extends \Filament\Auth\Pages\Login
 
     public function getBrandLogo(): ?string
     {
-        $appSetting = AppSetting::first();
-        $logo = $appSetting?->app_logo;
+        $logo = AppSetting::filePath(AppSetting::first()?->app_logo);
 
-        if (blank($logo)) {
-            return null;
-        }
-
-        // Handle FileUpload JSON format
-        if (is_string($logo)) {
-            $decoded = json_decode($logo, true);
-            if (is_array($decoded) && ! empty($decoded)) {
-                $logo = array_keys($decoded)[0];
-            }
-        }
-
-        if (blank($logo)) {
-            return null;
-        }
-
-        return url('storage/'.$logo);
+        return $logo ? url('storage/'.$logo) : null;
     }
 
     public function getBrandLogoHeight(): ?string

@@ -296,13 +296,8 @@
 
     $logoUrl = null;
 
-    if (
-        $showLogo &&
-        filled($receiptSetting?->logo)
-    ) {
-        $logoUrl = \Illuminate\Support\Facades\Storage::url(
-            $receiptSetting->logo
-        );
+    if ($showLogo && ($logoPath = $receiptSetting?->logoPath())) {
+        $logoUrl = \Illuminate\Support\Facades\Storage::url($logoPath);
     }
 
     /*

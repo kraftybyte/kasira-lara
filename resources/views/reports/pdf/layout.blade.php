@@ -39,7 +39,7 @@
     <table class="hdr">
         <tr>
             <td style="width: 60%">
-                @php $logoPath = filled($setting?->logo) ? storage_path('app/public/'.$setting->logo) : null; @endphp
+                @php $logoPath = ($logo = $setting?->logoPath()) ? storage_path('app/public/'.$logo) : null; @endphp
                 @if($logoPath && is_file($logoPath))
                     <img src="{{ $logoPath }}" alt="" style="height: 34px; margin-bottom: 4px">
                 @endif
