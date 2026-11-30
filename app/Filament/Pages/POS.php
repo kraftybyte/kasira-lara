@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Models\AppSetting;
 use App\Models\Category;
 use App\Models\Customer;
 use App\Models\Payment;
@@ -353,7 +354,7 @@ class POS extends Page
 
         $settings = TenantSetting::where('tenant_id', $tenant->id)->first();
 
-        $qrPath = $settings?->bank_qr_image;
+        $qrPath = AppSetting::filePath($settings?->bank_qr_image);
 
         if (empty($qrPath)) {
             return null;

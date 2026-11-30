@@ -2,7 +2,9 @@
     $pwaSetting = \App\Models\AppSetting::first();
     $pwaIcons = \App\Http\Controllers\PwaController::icons($pwaSetting);
     $pwaName = trim((string) ($pwaSetting?->app_name ?: 'Kasira'));
+    $pwaFavicon = ($faviconPath = \App\Models\AppSetting::filePath($pwaSetting?->app_favicon)) ? url('storage/'.$faviconPath) : asset('favicon.ico');
 @endphp
+<link rel="icon" href="{{ $pwaFavicon }}">
 <link rel="manifest" href="{{ route('pwa.manifest', isset($pwaStart) ? ['start' => $pwaStart] : []) }}">
 <meta name="theme-color" content="#ef4444">
 <meta name="mobile-web-app-capable" content="yes">

@@ -144,10 +144,8 @@ class AdminPanelProvider extends PanelProvider
      */
     private function storageUrl(mixed $path): ?string
     {
-        if (is_string($path) && is_array($decoded = json_decode($path, true)) && $decoded !== []) {
-            $path = array_key_first($decoded);
-        }
+        $path = AppSetting::filePath($path);
 
-        return is_string($path) && $path !== '' ? url('storage/'.$path) : null;
+        return $path ? url('storage/'.$path) : null;
     }
 }

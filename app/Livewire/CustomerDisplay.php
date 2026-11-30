@@ -64,7 +64,7 @@ class CustomerDisplay extends Component
         return view('livewire.customer-display', [
             'tenant' => $tenant,
             'storeName' => filled($setting?->store_name) ? $setting->store_name : $tenant->name,
-            'logoUrl' => filled($setting?->logo) ? Storage::disk('public')->url($setting->logo) : null,
+            'logoUrl' => ($logo = $setting?->logoPath()) ? Storage::disk('public')->url($logo) : null,
             'snapshot' => $snapshot,
             'images' => $images,
             'promos' => $promos,
