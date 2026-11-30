@@ -125,7 +125,7 @@
             <div class="pos-grow rounded-2xl border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-900">
                 <div class="pos-grow p-2">
                     {{-- Loading State --}}
-                    <div wire:loading class="mb-3 flex items-center justify-center rounded-xl bg-gray-50 p-4 dark:bg-gray-800">
+                    <div wire:loading.flex class="mb-3 flex items-center justify-center rounded-xl bg-gray-50 p-4 dark:bg-gray-800">
                         <div class="flex items-center gap-2 text-sm text-gray-500">
                             <svg class="h-5 w-5 animate-spin" viewBox="0 0 24 24" fill="none">
                                 <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
@@ -924,7 +924,7 @@
                                             <span wire:loading.remove wire:target="checkQrisPaymentStatus" class="flex items-center justify-center gap-2">
                                                 <x-heroicon-o-check-circle class="h-5 w-5" /> Cek Pembayaran
                                             </span>
-                                            <span wire:loading wire:target="checkQrisPaymentStatus" class="flex items-center justify-center gap-2">
+                                            <span wire:loading.flex wire:target="checkQrisPaymentStatus" class="flex items-center justify-center gap-2">
                                                 <div class="h-5 w-5 rounded-full border-2 border-white/70 border-t-white animate-spin"></div>
                                                 <span>Mengecek...</span>
                                             </span>
@@ -974,7 +974,7 @@
                                                     {{ strtoupper(substr($bank['name'], 0, 4)) }}
                                                 </div>
                                                 <span class="text-xs font-semibold text-gray-700 dark:text-gray-300">{{ $bank['name'] }}</span>
-                                                <div wire:loading wire:target="generateVaPayment('{{ $bank['code'] ?? $code }}')" class="flex items-center justify-center">
+                                                <div wire:loading.flex wire:target="generateVaPayment('{{ $bank['code'] ?? $code }}')" class="flex items-center justify-center">
                                                     <div class="h-5 w-5 rounded-full border-2 border-gray-400 border-t-transparent animate-spin"></div>
                                                 </div>
                                             </button>
@@ -1043,7 +1043,7 @@
                                             <span wire:loading.remove wire:target="checkVaPaymentStatus" class="flex items-center justify-center gap-2">
                                                 <x-heroicon-o-check-circle class="h-5 w-5" /> Cek Pembayaran
                                             </span>
-                                            <span wire:loading wire:target="checkVaPaymentStatus" class="flex items-center justify-center gap-2">
+                                            <span wire:loading.flex wire:target="checkVaPaymentStatus" class="flex items-center justify-center gap-2">
                                                 <div class="h-5 w-5 rounded-full border-2 border-white/70 border-t-white animate-spin"></div>
                                                 <span>Mengecek...</span>
                                             </span>
@@ -1324,8 +1324,8 @@
                                     <span>Bayar Rp {{ number_format($this->total, 0, ',', '.') }}</span>
                                 @endif
                             </span>
-                            <span wire:loading wire:target="processPayment" class="flex items-center justify-center gap-2">
-                                <div class="h-4 w-4 rounded-full border-2 border-white/50 border-t-white animate-spin" style="border-top-color: white;"></div>
+                            <span wire:loading.flex wire:target="processPayment" class="flex items-center justify-center gap-2">
+                                <span class="inline-block h-4 w-4 shrink-0 animate-spin rounded-full border-2 border-white/40 border-t-white" aria-hidden="true"></span>
                                 Memproses...
                             </span>
                         </button>
