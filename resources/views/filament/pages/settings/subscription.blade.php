@@ -1,83 +1,127 @@
 <x-filament-panels::page>
     @php
-        $rp = fn ($n) => $n > 0 ? 'Rp '.number_format((float) $n, 0, ',', '.') : 'Gratis';
-        $limitText = fn ($used, $limit) => $limit === null ? "{$used} · tanpa batas" : "{$used} / {$limit}";
+        $rp = fn ($n) => 'Rp '.number_format((float) $n, 0, ',', '.');
+        $order = array_keys($plans);
+        $activeIndex = array_search($planKey, $order, true);
+        $tz = $tenant->timezone ?: config('app.timezone');
+        $expires = $tenant->plan_expires_at?->timezone($tz)->locale('id');
     @endphp
 
-    {{-- Paket aktif --}}
-    <div class="mb-6 overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-900">
-        <div class="flex flex-wrap items-center justify-between gap-4 px-6 py-5 gradient-bg text-white">
-            <div>
-                <p class="text-xs font-semibold uppercase tracking-wider text-white/80">Paket aktif</p>
-                <p class="mt-1 text-3xl font-black">{{ $planName }}</p>
-                <p class="mt-1 text-sm text-white/90">
-                    @if($tenant->plan_expires_at && $planKey !== \App\Services\Plan::FREE)
-                        {{ $tenant->plan_trial ? 'Masa coba' : 'Berlaku' }} sampai {{ $tenant->plan_expires_at->timezone($tenant->timezone ?: config('app.timezone'))->locale('id')->translatedFormat('d F Y') }}
-                        &middot; {{ $daysLeft }} hari lagi
-                    @elseif($tenant->plan_expires_at)
-                        Paket {{ config("plans.plans.{$tenant->plan}.name", $tenant->plan) }} berakhir {{ $tenant->plan_expires_at->locale('id')->translatedFormat('d F Y') }}; sekarang memakai paket Gratis
-                    @else
-                        Tanpa batas waktu
-                    @endif
-                </p>
-            </div>
-            <a href="{{ $upgradeUrl }}" target="_blank" class="btn btn-md whitespace-nowrap bg-white text-gray-900 hover:bg-gray-100">
-                <x-heroicon-o-chat-bubble-left-right class="h-4 w-4" />
-                Upgrade lewat WhatsApp
-            </a>
-        </div>
-        <div class="grid gap-4 px-6 py-5 sm:grid-cols-3">
-            @foreach(['products' => 'Produk', 'tables' => 'Meja', 'users' => 'Pengguna'] as $key => $label)
-                @php $limit = $limits[$key]; $used = $usage[$key]; $pct = $limit ? min(100, (int) round($used / max(1, $limit) * 100)) : 0; @endphp
-                <div>
-                    <div class="flex items-center justify-between text-sm">
-                        <span class="font-medium text-gray-700 dark:text-gray-300">{{ $label }}</span>
-                        <span class="text-gray-500">{{ $limitText($used, $limit) }}</span>
+    <div class="space-y-6">
+        {{-- Paket aktif + pemakaian --}}
+        <div class="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-900">
+            <div class="flex flex-wrap items-center justify-between gap-4 px-6 py-5">
+                <div class="flex items-center gap-4">
+                    <div class="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl text-white gradient-bg">
+                        <x-heroicon-o-sparkles class="h-7 w-7" />
                     </div>
-                    <div class="mt-2 h-2 overflow-hidden rounded-full bg-gray-100 dark:bg-gray-800">
-                        <div class="h-2 rounded-full {{ $pct >= 90 ? 'bg-red-500' : 'gradient-bg' }}" style="width: {{ $limit ? $pct : 100 }}%"></div>
+                    <div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <p class="text-2xl font-black text-gray-900 dark:text-white">Paket {{ $planName }}</p>
+                            @if($tenant->plan_trial && $planKey !== \App\Services\Plan::FREE)
+                                <span class="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-700 dark:bg-amber-500/20 dark:text-amber-300">Masa coba</span>
+                            @endif
+                        </div>
+                        <p class="mt-0.5 text-sm text-gray-500 dark:text-gray-400">
+                            @if($expires && $planKey !== \App\Services\Plan::FREE)
+                                Berlaku sampai {{ $expires->translatedFormat('d F Y') }} &middot; <span class="{{ $daysLeft <= 3 ? 'font-semibold text-red-600' : '' }}">{{ $daysLeft }} hari lagi</span>
+                            @elseif($expires)
+                                Paket {{ config("plans.plans.{$tenant->plan}.name", $tenant->plan) }} berakhir {{ $expires->translatedFormat('d F Y') }}, sekarang memakai paket Gratis
+                            @else
+                                Tanpa batas waktu
+                            @endif
+                        </p>
+                    </div>
+                </div>
+                <a href="{{ $upgradeUrl }}" target="_blank" class="btn btn-primary btn-md whitespace-nowrap">
+                    <x-heroicon-o-chat-bubble-left-right class="h-4 w-4" />
+                    {{ $planKey === 'bisnis' ? 'Hubungi kami' : 'Upgrade paket' }}
+                </a>
+            </div>
+            <div class="grid gap-px border-t border-gray-100 bg-gray-100 sm:grid-cols-3 dark:border-gray-800 dark:bg-gray-800">
+                @foreach(['products' => 'Produk', 'tables' => 'Meja', 'users' => 'Pengguna'] as $key => $label)
+                    @php $limit = $limits[$key]; $used = $usage[$key]; $pct = $limit ? min(100, (int) round($used / max(1, $limit) * 100)) : null; @endphp
+                    <div class="bg-white px-6 py-4 dark:bg-gray-900">
+                        <p class="text-xs font-medium uppercase tracking-wider text-gray-500">{{ $label }}</p>
+                        <p class="mt-1 text-2xl font-bold text-gray-900 dark:text-white">{{ $used }}<span class="text-sm font-medium text-gray-500"> / {{ $limit ?? 'tak terbatas' }}</span></p>
+                        @if($pct !== null)
+                            <div class="mt-2 h-1.5 overflow-hidden rounded-full bg-gray-100 dark:bg-gray-800">
+                                <div class="h-1.5 rounded-full {{ $pct >= 90 ? 'bg-red-500' : 'bg-emerald-500' }}" style="width: {{ $pct }}%"></div>
+                            </div>
+                        @endif
+                    </div>
+                @endforeach
+            </div>
+        </div>
+
+        {{-- Pilihan paket --}}
+        <div class="grid gap-4 md:grid-cols-3">
+            @foreach($plans as $key => $plan)
+                @php $index = array_search($key, $order, true); $active = $key === $planKey; @endphp
+                <div class="relative flex flex-col rounded-2xl border bg-white p-6 shadow-sm dark:bg-gray-900 {{ $active ? 'border-primary-500 ring-2 ring-primary-500/20' : 'border-gray-200 dark:border-gray-700' }}">
+                    @if($active)
+                        <span class="absolute -top-3 left-6 rounded-full px-3 py-1 text-xs font-semibold text-white gradient-bg">Paket Anda</span>
+                    @endif
+                    <p class="text-lg font-bold text-gray-900 dark:text-white">{{ $plan['name'] }}</p>
+                    <p class="mt-0.5 text-sm text-gray-500">{{ $plan['tagline'] }}</p>
+                    <p class="mt-5 text-3xl font-black text-gray-900 dark:text-white">{{ $rp($plan['price_month']) }}<span class="text-sm font-medium text-gray-500">/bulan</span></p>
+                    <p class="mt-1 text-xs text-gray-500">{{ $plan['price_year'] > 0 ? $rp($plan['price_year']).'/tahun, hemat 2 bulan' : 'Selamanya gratis' }}</p>
+                    <dl class="mt-5 space-y-2 text-sm">
+                        @foreach(['users' => 'Pengguna', 'products' => 'Produk', 'tables' => 'Meja'] as $limitKey => $limitLabel)
+                            <div class="flex justify-between"><dt class="text-gray-500">{{ $limitLabel }}</dt><dd class="font-semibold text-gray-900 dark:text-white">{{ $plan['limits'][$limitKey] ?? 'Tak terbatas' }}</dd></div>
+                        @endforeach
+                        <div class="flex justify-between"><dt class="text-gray-500">Riwayat laporan</dt><dd class="font-semibold text-gray-900 dark:text-white">{{ $plan['limits']['report_days'] ? $plan['limits']['report_days'].' hari' : 'Tak terbatas' }}</dd></div>
+                    </dl>
+                    <div class="mt-auto pt-6">
+                        @if($active)
+                            <span class="btn btn-secondary btn-md w-full cursor-default opacity-70">Paket aktif</span>
+                        @elseif($index > $activeIndex)
+                            <a href="{{ $upgradeUrl }}" target="_blank" class="btn btn-primary btn-md w-full">Upgrade ke {{ $plan['name'] }}</a>
+                        @else
+                            <a href="{{ $upgradeUrl }}" target="_blank" class="btn btn-ghost btn-md w-full">Hubungi kami</a>
+                        @endif
                     </div>
                 </div>
             @endforeach
         </div>
-    </div>
 
-    {{-- Perbandingan paket --}}
-    <div class="grid gap-4 lg:grid-cols-3">
-        @foreach($plans as $key => $plan)
-            @php $active = $key === $planKey; @endphp
-            <div class="flex flex-col rounded-2xl border bg-white p-6 shadow-sm dark:bg-gray-900 {{ $active ? 'border-primary-500 ring-2 ring-primary-500/30' : 'border-gray-200 dark:border-gray-700' }}">
-                <div class="flex items-center justify-between">
-                    <p class="text-lg font-bold text-gray-900 dark:text-white">{{ $plan['name'] }}</p>
-                    @if($active)
-                        <span class="rounded-full gradient-bg px-2.5 py-0.5 text-xs font-semibold text-white">Paket Anda</span>
-                    @endif
-                </div>
-                <p class="mt-1 text-sm text-gray-500">{{ $plan['tagline'] }}</p>
-                <p class="mt-4 text-2xl font-black text-gray-900 dark:text-white">{{ $rp($plan['price_month']) }}@if($plan['price_month'] > 0)<span class="text-sm font-medium text-gray-500">/bulan</span>@endif</p>
-                @if($plan['price_year'] > 0)
-                    <p class="text-xs text-gray-500">atau {{ $rp($plan['price_year']) }}/tahun (hemat 2 bulan)</p>
-                @endif
-                <ul class="mt-5 space-y-2 text-sm text-gray-700 dark:text-gray-300">
-                    <li>{{ $plan['limits']['users'] ?? 'Tak terbatas' }} pengguna &middot; {{ $plan['limits']['products'] ?? 'tak terbatas' }} produk &middot; {{ $plan['limits']['tables'] ?? 'tak terbatas' }} meja</li>
-                    <li>Laporan {{ $plan['limits']['report_days'] ? $plan['limits']['report_days'].' hari terakhir' : 'tanpa batas' }}</li>
-                    <li>POS, struk termal, QRIS, aplikasi PWA</li>
-                    @foreach($featureLabels as $feature => $label)
-                        <li class="flex items-start gap-2 {{ in_array($feature, $plan['features'], true) ? '' : 'text-gray-400 line-through dark:text-gray-600' }}">
-                            @if(in_array($feature, $plan['features'], true))
-                                <x-heroicon-s-check-circle class="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" />
-                            @else
-                                <x-heroicon-o-minus-circle class="mt-0.5 h-4 w-4 shrink-0 text-gray-300" />
-                            @endif
-                            <span>{{ $label }}</span>
-                        </li>
-                    @endforeach
-                </ul>
-                @unless($active)
-                    <a href="{{ $upgradeUrl }}" target="_blank" class="btn btn-secondary btn-md mt-6 w-full">Pilih {{ $plan['name'] }}</a>
-                @endunless
+        {{-- Perbandingan fitur --}}
+        <div class="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-900">
+            <div class="overflow-x-auto">
+                <table class="w-full text-sm">
+                    <thead>
+                        <tr class="border-b border-gray-100 bg-gray-50 text-left dark:border-gray-800 dark:bg-gray-800/60">
+                            <th class="px-6 py-3 font-semibold text-gray-700 dark:text-gray-300">Fitur</th>
+                            @foreach($plans as $key => $plan)
+                                <th class="px-4 py-3 text-center font-semibold {{ $key === $planKey ? 'text-primary-600' : 'text-gray-700 dark:text-gray-300' }}">{{ $plan['name'] }}</th>
+                            @endforeach
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-100 dark:divide-gray-800">
+                        <tr>
+                            <td class="px-6 py-3 text-gray-700 dark:text-gray-300">POS, struk termal, QRIS, aplikasi PWA</td>
+                            @foreach($plans as $plan)
+                                <td class="px-4 py-3 text-center"><x-heroicon-s-check-circle class="mx-auto h-5 w-5 text-emerald-500" /></td>
+                            @endforeach
+                        </tr>
+                        @foreach($featureLabels as $feature => $label)
+                            <tr>
+                                <td class="px-6 py-3 text-gray-700 dark:text-gray-300">{{ $label }}</td>
+                                @foreach($plans as $key => $plan)
+                                    <td class="px-4 py-3 text-center {{ $key === $planKey ? 'bg-primary-50/40 dark:bg-primary-500/5' : '' }}">
+                                        @if(in_array($feature, $plan['features'], true))
+                                            <x-heroicon-s-check-circle class="mx-auto h-5 w-5 text-emerald-500" />
+                                        @else
+                                            <span class="text-gray-300 dark:text-gray-600">&mdash;</span>
+                                        @endif
+                                    </td>
+                                @endforeach
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
             </div>
-        @endforeach
+            <p class="border-t border-gray-100 px-6 py-3 text-xs text-gray-500 dark:border-gray-800">Pembayaran langganan lewat transfer setelah konfirmasi WhatsApp; paket aktif begitu pembayaran diterima.</p>
+        </div>
     </div>
-    <p class="mt-4 text-xs text-gray-500">Fitur bertanda "belum tersedia" di paket akan aktif otomatis begitu dirilis. Pembayaran langganan saat ini lewat transfer setelah konfirmasi WhatsApp.</p>
 </x-filament-panels::page>
