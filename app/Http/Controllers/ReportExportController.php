@@ -8,6 +8,7 @@ use App\Models\Sale;
 use App\Models\SaleItem;
 use App\Models\Tenant;
 use App\Models\TenantSetting;
+use App\Services\Plan;
 use App\Services\ReceiptText;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
@@ -313,6 +314,7 @@ class ReportExportController extends Controller
 
         abort_unless($tenantModel, 404, 'Tenant not found');
         abort_unless(auth()->user()?->canAccessTenant($tenantModel), 404);
+        abort_unless(Plan::allows($tenantModel, 'exports'), 403, 'Ekspor laporan tidak termasuk paket langganan toko ini.');
 
         return $tenantModel;
     }

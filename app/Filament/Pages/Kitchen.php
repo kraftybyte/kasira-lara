@@ -5,6 +5,7 @@ namespace App\Filament\Pages;
 use App\Models\Sale;
 use App\Models\TenantSetting;
 use App\Services\KitchenBoard;
+use App\Services\Plan;
 use BackedEnum;
 use Filament\Facades\Filament;
 use Filament\Notifications\Notification;
@@ -39,7 +40,8 @@ class Kitchen extends Page
 
         // All roles can access Kitchen: super_admin, owner, kepala_toko, cashier, kitchen
         // Kitchen staff need to see orders
-        return $user->hasAnyRole(['super_admin', 'owner', 'kepala_toko', 'cashier', 'kitchen']);
+        return $user->hasAnyRole(['super_admin', 'owner', 'kepala_toko', 'cashier', 'kitchen'])
+            && Plan::allows(Filament::getTenant(), 'kitchen');
     }
 
     public function getTenant()

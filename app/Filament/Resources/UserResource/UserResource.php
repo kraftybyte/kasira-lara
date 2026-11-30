@@ -5,12 +5,14 @@ namespace App\Filament\Resources\UserResource;
 use App\Filament\Resources\UserResource\Pages\ManageUsers;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Services\Plan;
 use BackedEnum;
 use Filament\Actions\CreateAction;
 use Filament\Actions\EditAction;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
+use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
@@ -177,7 +179,13 @@ class UserResource extends Resource
                 EditAction::make(),
             ])
             ->headerActions([
-                CreateAction::make(),
+                CreateAction::make()
+                    ->before(function (CreateAction $action): void {
+                        if ($message = Plan::limitExceeded(Filament::getTenant(), 'users')) {
+                            Notification::make()->title($message)->danger()->send();
+                            $action->halt();
+                        }
+                    }),
             ]);
     }
 

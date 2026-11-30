@@ -11,6 +11,7 @@ use App\Models\Table;
 use App\Models\Tenant;
 use App\Models\TenantSetting;
 use App\Services\PaywuzService;
+use App\Services\Plan;
 use App\Services\PromotionEngine;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -29,6 +30,10 @@ class CustomerOrderController extends Controller
         // SECURITY: Check table ownership and active status
         if ($table->tenant_id !== $tenant->id || ! $table->is_active) {
             abort(404);
+        }
+
+        if (! Plan::allows($tenant, 'qr_table')) {
+            return response()->view('customer.unavailable', ['tenant' => $tenant], 403);
         }
 
         $products = Product::where('tenant_id', $tenant->id)
@@ -84,6 +89,7 @@ class CustomerOrderController extends Controller
         $tenant = Tenant::findBySlug($tenantSlug) ?? Tenant::findBySlugOrId($tenantSlug);
 
         abort_unless($tenant, 404, 'Tenant tidak ditemukan');
+        abort_unless(Plan::allows($tenant, 'qr_table'), 403, 'Pemesanan lewat QR meja tidak termasuk paket toko ini.');
 
         if ($table->tenant_id !== $tenant->id) {
             abort(404);

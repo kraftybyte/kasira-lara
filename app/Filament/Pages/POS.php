@@ -15,6 +15,7 @@ use App\Models\SaleItemModifier;
 use App\Models\Table;
 use App\Models\TenantSetting;
 use App\Services\PaywuzService;
+use App\Services\Plan;
 use App\Services\PromotionEngine;
 use App\Services\ReceiptText;
 use BackedEnum;
@@ -945,7 +946,7 @@ class POS extends Page
     {
         $tenant = Filament::getTenant();
 
-        if (! $tenant) {
+        if (! $tenant || ! Plan::allows($tenant, 'customer_display')) {
             return null;
         }
 
