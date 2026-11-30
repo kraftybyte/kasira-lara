@@ -39,6 +39,10 @@
     <table class="hdr">
         <tr>
             <td style="width: 60%">
+                @php $logoPath = filled($setting?->logo) ? storage_path('app/public/'.$setting->logo) : null; @endphp
+                @if($logoPath && is_file($logoPath))
+                    <img src="{{ $logoPath }}" alt="" style="height: 34px; margin-bottom: 4px">
+                @endif
                 <div class="store">{{ $storeName }}</div>
                 <div class="muted">
                     @if(filled($setting?->address)){{ $setting->address }}<br>@endif

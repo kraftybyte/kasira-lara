@@ -58,6 +58,7 @@ class TenantSetting extends Model
         'payment_edc',
         'kitchen_sop_minutes',
         'kitchen_display_token',
+        'customer_display_token',
 
         // QR Meja Payment Methods
         'table_qr_qris_auto',

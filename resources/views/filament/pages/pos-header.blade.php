@@ -8,8 +8,14 @@
 
     {{-- Right: Stats + Actions --}}
     <div class="flex items-center gap-2">
+        {{-- Status internet: transaksi tidak bisa disimpan saat putus --}}
+        <span x-data="{ online: navigator.onLine }" x-on:online.window="online = true" x-on:offline.window="online = false" class="flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium" :class="online ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300' : 'bg-red-100 text-red-700'" :title="online ? 'Terhubung ke internet' : 'Tidak ada internet: transaksi tidak bisa disimpan'">
+            <span class="h-2 w-2 rounded-full" :class="online ? 'bg-emerald-500' : 'animate-pulse bg-red-500'"></span>
+            <span x-text="online ? 'Online' : 'Offline'"></span>
+        </span>
+
         {{-- Stats Pills - Hidden on mobile --}}
-        <div class="hidden xl:flex items-center gap-2 whitespace-nowrap rounded-full bg-white px-3 py-2 shadow-sm ring-1 ring-gray-200/50 dark:bg-gray-800 dark:ring-gray-700/50">
+        <div class="hidden 2xl:flex items-center gap-2 whitespace-nowrap rounded-full bg-white px-3 py-2 shadow-sm ring-1 ring-gray-200/50 dark:bg-gray-800 dark:ring-gray-700/50">
             <div class="flex items-center gap-1.5">
                 <span class="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-100 text-emerald-600 dark:bg-emerald-500/20 dark:text-emerald-400">
                     <x-heroicon-o-check class="h-3 w-3" />
@@ -65,6 +71,12 @@
                     <p x-show="!navigator.usb && !navigator.bluetooth" x-cloak class="mt-2 text-xs text-amber-600">Browser ini tidak mendukung WebUSB atau Web Bluetooth. Pakai Chrome atau Edge.</p>
                 </div>
             </div>
+            @if($url = $this->customerDisplayUrl())
+                <a href="{{ $url }}" target="_blank" class="btn btn-secondary btn-md whitespace-nowrap" title="Layar pelanggan: buka di tab kedua atau tablet menghadap pembeli">
+                    <x-heroicon-o-tv class="h-4 w-4" />
+                    <span class="hidden 2xl:inline">Layar pelanggan</span>
+                </a>
+            @endif
             <a href="{{ url('/admin/' . filament()->getTenant()?->slug . '/tables-overview') }}" class="btn btn-secondary btn-md whitespace-nowrap">
                 <x-heroicon-o-archive-box class="h-4 w-4" />
                 <span class="hidden sm:inline">Cek Meja</span>

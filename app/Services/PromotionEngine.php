@@ -156,6 +156,16 @@ class PromotionEngine
     }
 
     /**
+     * Promo per transaksi yang berlaku otomatis sekarang (tanpa kode), untuk spanduk di menu QR.
+     *
+     * @return Collection<int, Promotion>
+     */
+    public function activeOrderPromos(): Collection
+    {
+        return $this->available->filter(fn (Promotion $p) => $p->applies_to === 'order' && ! $p->isVoucher())->values();
+    }
+
+    /**
      * Dipanggil di dalam transaksi pembayaran: kunci tiap promo yang dipakai hasil apply() dan cek ulang
      * ketersediaannya (kuota, jadwal) supaya dua kasir tidak melewati kuota bersamaan.
      *
