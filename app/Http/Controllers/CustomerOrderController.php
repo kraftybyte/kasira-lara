@@ -55,7 +55,19 @@ class CustomerOrderController extends Controller
         $isVaActive = $paywuzService->isConfigured() && ($tenantSetting?->table_qr_va ?? false);
         $isCounterActive = $tenantSetting?->table_qr_pay_at_counter ?? false;
 
+        // Label promo di menu: harga setelah promo per produk (promo otomatis saja) dan promo transaksi yang sedang berlaku.
+        // shortcut: dinilai saat menu dibuka; checkout menghitung ulang, jadi happy hour yang berakhir saat pelanggan memilih akan berbeda di halaman bayar.
+        $engine = new PromotionEngine($tenant);
+        $allProducts = $products->flatten(1);
+        $promoLines = $engine->apply($allProducts->mapWithKeys(fn (Product $p) => [$p->id => ['product_id' => $p->id, 'quantity' => 1, 'total' => (float) $p->selling_price]])->all())['lines'];
+        $promoPrices = collect($promoLines)
+            ->filter(fn (array $line) => $line['discount'] > 0)
+            ->map(fn (array $line, int $id) => ['price' => (float) $allProducts->firstWhere('id', $id)->selling_price - $line['discount'], 'label' => $line['promotion_name']])
+            ->all();
+
         return view('customer.order', [
+            'promoPrices' => $promoPrices,
+            'orderPromos' => $engine->activeOrderPromos(),
             'tenant' => $tenant,
             'table' => $table,
             'products' => $products,

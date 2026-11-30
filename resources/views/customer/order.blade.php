@@ -139,12 +139,22 @@
 
         {{-- Products Page --}}
         <div id="menu-page" class="flex-1 overflow-y-auto px-4 py-4 pb-28">
+            @php $promoPrices = $promoPrices ?? []; $orderPromos = $orderPromos ?? collect(); @endphp
+            @if($orderPromos->isNotEmpty())
+                <div class="mb-5 rounded-2xl bg-gradient-to-r from-red-500 to-orange-500 p-4 text-white shadow-md">
+                    <p class="text-xs font-semibold uppercase tracking-wide text-white/80">Promo hari ini</p>
+                    @foreach($orderPromos as $promo)
+                        <p class="mt-1 text-sm font-semibold">{{ $promo->name }}: potongan {{ $promo->type === 'percent' ? rtrim(rtrim(number_format((float) $promo->value, 2, '.', ''), '0'), '.').'%' : 'Rp '.number_format((float) $promo->value, 0, ',', '.') }}@if((float) $promo->min_subtotal > 0), min. belanja Rp {{ number_format((float) $promo->min_subtotal, 0, ',', '.') }}@endif</p>
+                    @endforeach
+                </div>
+            @endif
             @forelse($products as $categoryId => $items)
                 @php $category = $items->first()->category @endphp
                 <div class="product-category mb-6" data-category="{{ $categoryId }}">
                     <h3 class="text-sm font-semibold text-gray-500 uppercase tracking-wide mb-3">{{ $category->name ?? 'Lainnya' }}</h3>
                     <div class="space-y-3">
                         @foreach($items as $product)
+                            @php $promo = $promoPrices[$product->id] ?? null; $price = $promo ? $promo['price'] : (float) $product->selling_price; @endphp
                             <div class="product-card bg-white border border-gray-100 rounded-2xl p-4 shadow-sm" data-product-id="{{ $product->id }}">
                                 <div class="flex gap-3">
                                     @if($product->image)
@@ -158,18 +168,21 @@
                                     @endif
                                     <div class="flex-1 min-w-0">
                                         <h4 class="font-semibold text-gray-900">{{ $product->name }}</h4>
+                                        @if($promo)
+                                            <span class="mt-1 inline-block rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">{{ $promo['label'] }}</span>
+                                        @endif
                                         @if($product->description)
                                             <p class="text-xs text-gray-500 mt-1 line-clamp-2">{{ $product->description }}</p>
                                         @endif
                                         <div class="flex items-center justify-between mt-2">
-                                            <span class="font-bold text-primary">Rp {{ number_format($product->selling_price, 0, ',', '.') }}</span>
+                                            <span class="font-bold text-primary">Rp {{ number_format($price, 0, ',', '.') }}@if($promo) <span class="ml-1 text-xs font-normal text-gray-400 line-through">Rp {{ number_format($product->selling_price, 0, ',', '.') }}</span>@endif</span>
                                             <div class="flex items-center gap-2">
                                                 @if($product->modifiers->count() > 0)
                                                     <button type="button" onclick="event.stopPropagation(); openModifierModal({{ $product->id }});" class="px-3 py-1.5 text-xs font-medium text-white bg-gradient-to-r from-orange-500 to-amber-500 rounded-lg hover:from-orange-600 hover:to-amber-600 transition-all shadow-sm">
                                                         Custom
                                                     </button>
                                                 @endif
-                                                <button type="button" onclick="addToCart({{ $product->id }}, '{{ addslashes($product->name) }}', {{ $product->selling_price }})" class="w-8 h-8 rounded-full bg-primary text-white flex items-center justify-center hover:bg-red-600 transition-all active:scale-90">
+                                                <button type="button" onclick="addToCart({{ $product->id }}, '{{ addslashes($product->name) }}', {{ $price }})" class="w-8 h-8 rounded-full bg-primary text-white flex items-center justify-center hover:bg-red-600 transition-all active:scale-90">
                                                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
                                                     </svg>
@@ -346,7 +359,7 @@
                 @if($product->modifiers->count() > 0)
                     productModifiers[{{ $product->id }}] = {
                         name: '{{ addslashes($product->name) }}',
-                        price: {{ $product->selling_price }},
+                        price: {{ ($promoPrices[$product->id] ?? null) ? $promoPrices[$product->id]['price'] : $product->selling_price }},
                         modifiers: [
                             @foreach($product->modifiers as $mod)
                                 {id: {{ $mod->id }}, name: '{{ addslashes($mod->name) }}', type: '{{ $mod->type }}', price: {{ $mod->price_adjustment }}},

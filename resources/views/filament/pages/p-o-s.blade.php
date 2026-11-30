@@ -1348,7 +1348,21 @@
             this.pointsEarned = Number(data.pointsEarned ?? data.points_earned ?? 0);
             this.customerPoints = Number(data.customerPoints ?? data.customer_points ?? 0);
             this.receiptUrl = data.receiptUrl ?? data.receipt_url ?? data.url ?? null;
-            this.countdown = 5; this.show = true; this.startCountdown();
+            this.countdown = 5; this.show = true; this.startCountdown(); this.chime();
+        },
+        // Dua nada pendek lewat WebAudio, tanpa file suara; diam saja kalau browser menolak
+        chime() {
+            try {
+                const ctx = new (window.AudioContext || window.webkitAudioContext)();
+                [[880, 0], [1320, 0.12]].forEach(([f, d]) => {
+                    const o = ctx.createOscillator(), g = ctx.createGain();
+                    o.type = 'sine'; o.frequency.value = f;
+                    g.gain.setValueAtTime(0.0001, ctx.currentTime + d);
+                    g.gain.exponentialRampToValueAtTime(0.25, ctx.currentTime + d + 0.02);
+                    g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + d + 0.35);
+                    o.connect(g).connect(ctx.destination); o.start(ctx.currentTime + d); o.stop(ctx.currentTime + d + 0.4);
+                });
+            } catch (e) {}
         },
         startCountdown() {
             if (this.timer) clearInterval(this.timer);
@@ -1375,7 +1389,7 @@
                     <button type="button" @click="skip()" class="absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-lg text-gray-500 transition-colors hover:bg-white/60 hover:text-gray-900" aria-label="Tutup">
                         <x-heroicon-o-x-mark class="h-5 w-5" />
                     </button>
-                    <div class="mx-auto flex h-16 w-16 items-center justify-center rounded-full text-white shadow-lg gradient-bg">
+                    <div class="pop-in mx-auto flex h-16 w-16 items-center justify-center rounded-full text-white shadow-lg gradient-bg">
                         <x-heroicon-o-check class="h-8 w-8" />
                     </div>
                     <h2 class="mt-4 text-xl font-bold text-gray-900 dark:text-white">Berhasil!</h2>

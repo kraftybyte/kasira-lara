@@ -5,6 +5,7 @@ use App\Http\Controllers\PaywuzWebhookController;
 use App\Http\Controllers\PwaController;
 use App\Http\Controllers\ReceiptController;
 use App\Http\Controllers\ReportExportController;
+use App\Livewire\CustomerDisplay;
 use App\Livewire\KitchenDisplay;
 use Illuminate\Support\Facades\Route;
 
@@ -48,6 +49,11 @@ Route::get('/manifest.webmanifest', [PwaController::class, 'manifest'])->name('p
 // Layar pantau dapur tanpa login (token dari halaman Dapur)
 Route::get('/kitchen-display/{tenant}/{token}', KitchenDisplay::class)
     ->name('kitchen.display');
+
+// Layar pelanggan tanpa login (token dari POS): tab kedua atau tablet menghadap pembeli, satu layar per kasir
+Route::get('/customer-display/{tenant}/{token}/{user}', CustomerDisplay::class)
+    ->whereNumber('user')
+    ->name('customer.display');
 
 /*
 |--------------------------------------------------------------------------

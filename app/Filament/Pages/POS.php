@@ -25,6 +25,7 @@ use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Livewire\Attributes\Locked;
@@ -111,6 +112,10 @@ class POS extends Page
     public ?string $appliedVoucher = null;
 
     public ?string $voucherMessage = null;
+
+    /** @var array<string, mixed> Transaksi terakhir yang lunas, ditampilkan layar pelanggan selama beberapa detik */
+    #[Locked]
+    public array $lastPaidDisplay = [];
 
     /** @var array<string, mixed>|null */
     private ?array $pricingMemo = null;
@@ -926,6 +931,84 @@ class POS extends Page
         $this->voucherMessage = null;
     }
 
+    /*
+    |--------------------------------------------------------------------------
+    | LAYAR PELANGGAN
+    |--------------------------------------------------------------------------
+    */
+
+    /**
+     * Tautan layar pelanggan bertoken untuk kasir ini; token dibuat sekali per toko.
+     */
+    public function customerDisplayUrl(): ?string
+    {
+        $tenant = Filament::getTenant();
+
+        if (! $tenant) {
+            return null;
+        }
+
+        $setting = TenantSetting::getOrCreateForTenant((int) $tenant->getKey());
+
+        if (blank($setting->customer_display_token)) {
+            $setting->update(['customer_display_token' => Str::random(40)]);
+        }
+
+        return route('customer.display', ['tenant' => $tenant->getRouteKey(), 'token' => $setting->customer_display_token, 'user' => Auth::id()]);
+    }
+
+    /**
+     * Cuplikan keranjang untuk layar pelanggan; ditulis ke cache tiap request POS, dibaca layar lewat polling.
+     *
+     * @return array<string, mixed>
+     */
+    protected function customerDisplaySnapshot(): array
+    {
+        $pricing = $this->pricing();
+        $items = [];
+
+        foreach ($this->cart as $key => $item) {
+            $items[] = [
+                'name' => (string) $item['product_name'],
+                'quantity' => (float) $item['quantity'],
+                'unit_price' => (float) $item['unit_price'],
+                'total' => (float) $item['total'] - (float) ($pricing['lines'][$key]['discount'] ?? 0),
+                'promo' => $pricing['lines'][$key]['promotion_name'] ?? null,
+                'modifiers' => array_values(array_column($item['modifiers'] ?? [], 'name')),
+            ];
+        }
+
+        $status = match (true) {
+            $this->qrisTransactionId !== null => 'qris',
+            $items !== [] => 'cart',
+            $this->lastPaidDisplay !== [] && time() - (int) $this->lastPaidDisplay['at'] < 15 => 'paid',
+            default => 'idle',
+        };
+
+        return [
+            'status' => $status,
+            'items' => $items,
+            'gross' => (float) $pricing['gross'],
+            'discount' => (float) $pricing['discount'],
+            'discount_label' => $pricing['order']['label'],
+            'tax' => (float) $this->taxAmount,
+            'fee' => $this->paywuzFeeByMerchant ? 0.0 : (float) $this->paywuzFee,
+            'total' => (float) $this->total,
+            'qr' => $status === 'qris' ? $this->qrisCodeUrl : null,
+            'paid' => $this->lastPaidDisplay,
+            'at' => time(),
+        ];
+    }
+
+    public function dehydrate(): void
+    {
+        $tenant = Filament::getTenant();
+
+        if ($tenant && Auth::id()) {
+            Cache::put('customer-display:'.$tenant->getKey().':'.Auth::id(), $this->customerDisplaySnapshot(), now()->addMinutes(30));
+        }
+    }
+
     protected function promotionEngine(): PromotionEngine
     {
         $tenant = Filament::getTenant();
@@ -1636,6 +1719,8 @@ class POS extends Page
             | x-on:payment-success.window
             |
             */
+
+            $this->lastPaidDisplay = ['invoice' => $sale->invoice_number, 'total' => $grandTotal, 'paid' => $paidAmount, 'change' => $changeAmount, 'method' => (string) $sale->payment_method, 'at' => time()];
 
             $this->dispatch(
                 'payment-success',
@@ -3024,6 +3109,8 @@ class POS extends Page
                 'sale' => $sale->getRouteKey(),
             ]).'?size=80mm';
 
+            $this->lastPaidDisplay = ['invoice' => $sale->invoice_number, 'total' => (float) $sale->grand_total, 'paid' => (float) $sale->grand_total, 'change' => 0.0, 'method' => (string) $sale->payment_method, 'at' => time()];
+
             $this->dispatch(
                 'payment-success',
                 invoice: $sale->invoice_number,
@@ -3455,6 +3542,8 @@ class POS extends Page
                 'tenant' => Filament::getTenant()?->getRouteKey(),
                 'sale' => $sale->getRouteKey(),
             ]).'?size=80mm';
+
+            $this->lastPaidDisplay = ['invoice' => $sale->invoice_number, 'total' => (float) $sale->grand_total, 'paid' => (float) $sale->grand_total, 'change' => 0.0, 'method' => (string) $sale->payment_method, 'at' => time()];
 
             $this->dispatch(
                 'payment-success',

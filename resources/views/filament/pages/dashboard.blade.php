@@ -47,7 +47,7 @@
                 </div>
                 <div>
                     <p class="text-xs font-medium text-gray-500 dark:text-gray-400">Total Penjualan</p>
-                    <p class="text-xl font-bold text-gray-900 dark:text-white">Rp {{ number_format($this->totalSales30Days, 0, ',', '.') }}</p>
+                    <p class="text-xl font-bold text-gray-900 dark:text-white" x-data="countUp({{ (int) $this->totalSales30Days }}, 'Rp ')" x-text="text">Rp {{ number_format($this->totalSales30Days, 0, ',', '.') }}</p>
                 </div>
             </div>
         </div>
@@ -60,7 +60,7 @@
                 </div>
                 <div>
                     <p class="text-xs font-medium text-gray-500 dark:text-gray-400">Total Transaksi</p>
-                    <p class="text-xl font-bold text-gray-900 dark:text-white">{{ number_format($this->totalTransactions30Days) }}</p>
+                    <p class="text-xl font-bold text-gray-900 dark:text-white" x-data="countUp({{ (int) $this->totalTransactions30Days }})" x-text="text">{{ number_format($this->totalTransactions30Days) }}</p>
                 </div>
             </div>
         </div>
@@ -73,7 +73,7 @@
                 </div>
                 <div>
                     <p class="text-xs font-medium text-gray-500 dark:text-gray-400">Rata-rata</p>
-                    <p class="text-xl font-bold text-gray-900 dark:text-white">Rp {{ number_format($this->averageTransaction30Days, 0, ',', '.') }}</p>
+                    <p class="text-xl font-bold text-gray-900 dark:text-white" x-data="countUp({{ (int) $this->averageTransaction30Days }}, 'Rp ')" x-text="text">Rp {{ number_format($this->averageTransaction30Days, 0, ',', '.') }}</p>
                 </div>
             </div>
         </div>
@@ -86,7 +86,7 @@
                 </div>
                 <div>
                     <p class="text-xs font-medium text-gray-500 dark:text-gray-400">Items Terjual</p>
-                    <p class="text-xl font-bold text-gray-900 dark:text-white">{{ number_format($this->totalItemsSold) }}</p>
+                    <p class="text-xl font-bold text-gray-900 dark:text-white" x-data="countUp({{ (int) $this->totalItemsSold }})" x-text="text">{{ number_format($this->totalItemsSold) }}</p>
                 </div>
             </div>
         </div>
@@ -193,4 +193,26 @@
             </div>
         </div>
     </div>
+    @once
+        @push('scripts')
+            <script>
+                // Angka statistik naik dari 0 ke nilainya saat halaman dibuka; dilewati kalau pengguna minta tanpa animasi
+                document.addEventListener('alpine:init', () => {
+                    Alpine.data('countUp', (target, prefix = '') => ({
+                        text: prefix + new Intl.NumberFormat('id-ID').format(target),
+                        init() {
+                            if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+                            const start = performance.now(), duration = 900;
+                            const step = (now) => {
+                                const p = Math.min(1, (now - start) / duration), eased = 1 - Math.pow(1 - p, 3);
+                                this.text = prefix + new Intl.NumberFormat('id-ID').format(Math.round(target * eased));
+                                if (p < 1) requestAnimationFrame(step);
+                            };
+                            requestAnimationFrame(step);
+                        },
+                    }));
+                });
+            </script>
+        @endpush
+    @endonce
 </x-filament-panels::page>
