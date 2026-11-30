@@ -5,7 +5,9 @@ use App\Models\Tenant;
 use App\Models\TenantSetting;
 use App\Models\User;
 use Filament\Facades\Filament;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Role;
 
@@ -44,4 +46,27 @@ test('the connection test checks the key against the official Paywuz API', funct
         ->assertNotified('Koneksi Berhasil');
 
     Http::assertSent(fn ($request) => $request->url() === 'https://api.paywuz.id/v1/payment-methods' && $request->hasHeader('Authorization', 'Bearer pk_live_abc'));
+});
+
+test('uploading a store logo stores its path and the customer display shows it', function () {
+    Role::firstOrCreate(['name' => 'owner']);
+    Storage::fake('public');
+    $tenant = Tenant::factory()->create(['slug' => 'warung-logo-2']);
+    TenantSetting::create(['tenant_id' => $tenant->id, 'customer_display_token' => 'tok-logo-2', 'logo' => '[]']);
+    $owner = User::factory()->create();
+    $owner->assignRole('owner');
+    $owner->tenants()->attach($tenant->id, ['status' => 'active']);
+    $this->actingAs($owner);
+    Filament::setTenant($tenant);
+
+    Livewire::test(TenantSettings::class)
+        ->fillForm(['logo' => [UploadedFile::fake()->image('logo.png', 120, 120)]])
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    $logo = TenantSetting::where('tenant_id', $tenant->id)->firstOrFail()->logoPath();
+    expect($logo)->toStartWith('receipt-logos/')
+        ->and(Storage::disk('public')->exists($logo))->toBeTrue();
+
+    $this->get("/customer-display/warung-logo-2/tok-logo-2/{$owner->id}")->assertSee('storage/'.$logo);
 });

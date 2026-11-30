@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages\Settings;
 
+use App\Models\AppSetting;
 use App\Models\TenantSetting;
 use App\Services\PaywuzService;
 use BackedEnum;
@@ -108,7 +109,8 @@ class TenantSettings extends Page implements HasForms
             'bank_name' => $this->settings->bank_name,
             'bank_account' => $this->settings->bank_account,
             'bank_account_name' => $this->settings->bank_account_name,
-            // Note: logo and bank_qr_image handled by model binding
+            'logo' => $this->settings->logoPath(),
+            'bank_qr_image' => AppSetting::filePath($this->settings->bank_qr_image),
 
             // Payment Methods Enabled
             'payment_qris_auto' => $this->settings->payment_qris_auto ?? true,
@@ -364,6 +366,7 @@ class TenantSettings extends Page implements HasForms
     public function save(): void
     {
         $data = $this->data;
+        $fileState = $this->form->getState();
 
         $tenant = Filament::getTenant();
         if (! $tenant) {
@@ -419,7 +422,9 @@ class TenantSettings extends Page implements HasForms
             $this->settings->bank_name = $data['bank_name'] ?? null;
             $this->settings->bank_account = $data['bank_account'] ?? null;
             $this->settings->bank_account_name = $data['bank_account_name'] ?? null;
-            // Note: logo and bank_qr_image handled by model binding
+            // File unggahan baru tersimpan ke disk saat form di-dehydrate, jadi jalur finalnya diambil dari getState()
+            $this->settings->logo = AppSetting::filePath($fileState['logo'] ?? null);
+            $this->settings->bank_qr_image = AppSetting::filePath($fileState['bank_qr_image'] ?? null);
 
             // Payment Methods Enabled
             $this->settings->payment_qris_auto = $data['payment_qris_auto'] ?? false;
