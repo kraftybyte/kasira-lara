@@ -275,20 +275,39 @@ class PaywuzService
      *
      * @return array{customerName: string, phone?: string, email?: string}
      */
+    /**
+     * Paywuz mewajibkan nama, nomor HP Indonesia (08xx/62xx/+62), dan email pembeli untuk QRIS.
+     * Pelanggan umum di kasir tidak punya data itu, jadi urutannya: data pelanggan, kontak toko, lalu nilai umum yang lolos format.
+     *
+     * @return array{customerName: string, phone: string, email: string}
+     */
     protected function customerMetadata(array|string|null $customer): array
     {
         $given = is_string($customer) ? ['customerName' => $customer] : ($customer ?? []);
-        $meta = ['customerName' => mb_substr((string) ($given['customerName'] ?: ($this->storeContact['customerName'] ?? $this->merchantName)), 0, 100)];
+        $phone = collect([$given['phone'] ?? null, $this->storeContact['phone'] ?? null])
+            ->map(fn ($value) => self::mobileNumber($value))
+            ->filter()
+            ->first() ?? '08000000000';
+        $email = collect([$given['email'] ?? null, $this->storeContact['email'] ?? null])
+            ->map(fn ($value) => is_string($value) ? trim($value) : null)
+            ->first(fn ($value) => $value && filter_var($value, FILTER_VALIDATE_EMAIL)) ?? 'kasir@kasira.id';
 
-        foreach (['phone', 'email'] as $key) {
-            $value = $given[$key] ?? $this->storeContact[$key] ?? null;
+        return [
+            'customerName' => mb_substr((string) (($given['customerName'] ?? null) ?: ($this->storeContact['customerName'] ?? $this->merchantName)), 0, 100),
+            'phone' => $phone,
+            'email' => $email,
+        ];
+    }
 
-            if (filled($value)) {
-                $meta[$key] = (string) $value;
-            }
-        }
+    /**
+     * Nomor HP Indonesia tanpa spasi atau strip, atau null kalau bukan (misalnya telepon rumah 021).
+     */
+    public static function mobileNumber(mixed $value): ?string
+    {
+        $digits = preg_replace('/[^\d+]/', '', (string) $value) ?? '';
+        $digits = preg_replace('/(?!^)\+/', '', $digits) ?? '';
 
-        return $meta;
+        return preg_match('/^(08\d{7,12}|62\d{8,13}|\+62\d{8,13})$/', $digits) ? $digits : null;
     }
 
     /**
