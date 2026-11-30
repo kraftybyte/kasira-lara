@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\Plan;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -66,7 +67,7 @@ class Tenant extends Model
             if (empty($tenant->plan)) {
                 $tenant->plan = 'pro';
                 $tenant->plan_trial = true;
-                $tenant->plan_expires_at = now()->addDays((int) config('plans.trial_days', 14));
+                $tenant->plan_expires_at = now()->addDays(Plan::trialDays());
             }
         });
     }

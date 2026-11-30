@@ -29,5 +29,11 @@ class AppSetting extends Model
         'app_logo',
         'app_favicon',
         'locale',
+        'plans_config',
     ];
+
+    protected function casts(): array
+    {
+        return ['plans_config' => 'array'];
+    }
 }

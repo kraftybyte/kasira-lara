@@ -115,7 +115,7 @@ class TenantResource extends Resource
                     ->schema([
                         Select::make('plan')
                             ->label('Paket')
-                            ->options(collect(config('plans.plans'))->map(fn (array $plan) => $plan['name']))
+                            ->options(collect(Plan::all())->map(fn (array $plan) => $plan['name']))
                             ->default('pro')
                             ->required(),
 

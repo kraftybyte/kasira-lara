@@ -48,7 +48,7 @@ class Subscription extends Page
             'usage' => Plan::usage($tenant),
             'limits' => ['products' => Plan::limit($tenant, 'products'), 'tables' => Plan::limit($tenant, 'tables'), 'users' => Plan::limit($tenant, 'users')],
             'plans' => Plan::all(),
-            'featureLabels' => config('plans.feature_labels', []),
+            'featureLabels' => Plan::settings()['feature_labels'],
             'upgradeUrl' => Plan::upgradeUrl($tenant),
         ];
     }
