@@ -9,7 +9,7 @@
     <div class="flex items-center justify-between gap-4">
         <div class="flex items-center gap-4">
             @if($logoUrl)
-                <img src="{{ $logoUrl }}" alt="" class="h-14 w-14 rounded-2xl bg-white object-contain p-1.5 shadow-lg shadow-black/40">
+                <img src="{{ $logoUrl }}" alt="" class="h-14 w-auto max-w-[14rem] object-contain">
             @else
                 <div class="flex h-14 w-14 items-center justify-center rounded-2xl gradient-bg text-2xl font-black text-white shadow-lg shadow-red-500/30">{{ mb_substr($storeName, 0, 1) }}</div>
             @endif
@@ -47,14 +47,15 @@
             </div>
         @elseif($status === 'idle')
             <div wire:key="state-idle" class="fade-up m-auto w-full max-w-3xl text-center">
-                <div class="relative mx-auto h-32 w-32">
-                    <div class="glow-pulse absolute inset-0 rounded-full gradient-bg opacity-60 blur-2xl"></div>
-                    @if($logoUrl)
-                        <img src="{{ $logoUrl }}" alt="" class="relative h-32 w-32 rounded-3xl bg-white object-contain p-3 shadow-2xl">
-                    @else
+                @if($logoUrl)
+                    {{-- Logo apa adanya: tanpa kotak, sudut, atau bayangan --}}
+                    <img src="{{ $logoUrl }}" alt="" class="mx-auto h-40 w-auto max-w-sm object-contain">
+                @else
+                    <div class="relative mx-auto h-32 w-32">
+                        <div class="glow-pulse absolute inset-0 rounded-full gradient-bg opacity-60 blur-2xl"></div>
                         <div class="relative flex h-32 w-32 items-center justify-center rounded-3xl gradient-bg text-6xl font-black text-white shadow-2xl">{{ mb_substr($storeName, 0, 1) }}</div>
-                    @endif
-                </div>
+                    </div>
+                @endif
                 <p class="mt-10 text-lg font-semibold uppercase tracking-[0.3em] text-gray-400">Selamat datang</p>
                 <h1 class="mt-3 text-6xl font-black tracking-tight text-white">{{ $storeName }}</h1>
                 @if($promos !== [])
