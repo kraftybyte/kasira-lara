@@ -95,3 +95,24 @@ it('keeps everything open on Bisnis and shows the subscription page', function (
         ->assertSee('wa.me/'.Plan::settings()['contact_whatsapp'])
         ->assertSee('Tanpa batas waktu');
 });
+
+it('rejects a duplicate SKU in the product form instead of crashing', function () {
+    [$tenant] = planOwner(['plan' => 'bisnis']);
+    $category = Category::create(['tenant_id' => $tenant->id, 'name' => 'Makanan', 'slug' => 'makanan']);
+    Product::create(['tenant_id' => $tenant->id, 'category_id' => $category->id, 'sku' => 'MC-001', 'name' => 'Lama', 'selling_price' => 1000, 'stock' => 1, 'is_active' => true]);
+    $other = Tenant::factory()->create();
+    Product::create(['tenant_id' => $other->id, 'category_id' => $category->id, 'sku' => 'MC-002', 'name' => 'Toko lain', 'selling_price' => 1000, 'stock' => 1, 'is_active' => true]);
+
+    Livewire::test(CreateProduct::class)
+        ->fillForm(['name' => 'Baru', 'sku' => 'MC-001', 'category_id' => $category->id, 'cost_price' => 500, 'selling_price' => 1000, 'rate_type' => 'fixed', 'stock' => 1])
+        ->call('create')
+        ->assertHasFormErrors(['sku' => 'unique']);
+
+    // SKU yang sama di toko lain boleh
+    Livewire::test(CreateProduct::class)
+        ->fillForm(['name' => 'Baru', 'sku' => 'MC-002', 'category_id' => $category->id, 'cost_price' => 500, 'selling_price' => 1000, 'rate_type' => 'fixed', 'stock' => 1])
+        ->call('create')
+        ->assertHasNoFormErrors();
+
+    expect(Product::where('tenant_id', $tenant->id)->where('sku', 'MC-002')->exists())->toBeTrue();
+});

@@ -12,6 +12,7 @@ use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Resources\Pages\ListRecords;
+use Illuminate\Validation\Rules\Unique;
 
 class ListProducts extends ListRecords
 {
@@ -51,7 +52,9 @@ class ListProducts extends ListRecords
                     TextInput::make('sku')
                         ->label('SKU')
                         ->required()
-                        ->maxLength(255),
+                        ->maxLength(255)
+                        ->unique(table: 'products', modifyRuleUsing: fn (Unique $rule) => $rule->where('tenant_id', Filament::getTenant()?->getKey()))
+                        ->validationMessages(['unique' => 'SKU ini sudah dipakai produk lain di toko ini.']),
                     TextInput::make('name')
                         ->label('Nama Produk')
                         ->required()
