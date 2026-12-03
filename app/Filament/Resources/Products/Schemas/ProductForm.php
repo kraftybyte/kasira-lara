@@ -12,6 +12,7 @@ use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Schemas\Schema;
+use Illuminate\Validation\Rules\Unique;
 
 class ProductForm
 {
@@ -42,7 +43,10 @@ class ProductForm
                 TextInput::make('sku')
                     ->label('SKU')
                     ->required()
-                    ->maxLength(255),
+                    ->maxLength(255)
+                    // Indeks products_tenant_sku_unique: SKU unik per toko, dicek di form supaya tidak jadi error server
+                    ->unique(ignoreRecord: true, modifyRuleUsing: fn (Unique $rule) => $rule->where('tenant_id', Filament::getTenant()?->getKey()))
+                    ->validationMessages(['unique' => 'SKU ini sudah dipakai produk lain di toko ini.']),
 
                 TextInput::make('barcode')
                     ->label('Barcode')
