@@ -14,7 +14,7 @@
 
     <div
         x-data="kitchenAlerts()"
-        x-on:kitchen-new-order.window="flash = true; beep(); setTimeout(() => flash = false, 2000)"
+        x-on:kitchen-new-order.window="flash = true; beep(); printNew($event.detail?.ids ?? []); setTimeout(() => flash = false, 2000)"
         :class="flash && 'ring-4 ring-inset ring-red-500'"
         class="transition-shadow {{ $display ? 'dark min-h-screen bg-gray-950 p-6' : 'rounded-2xl' }}"
     >
@@ -43,6 +43,7 @@
                 <x-heroicon-o-bell-alert class="h-4 w-4" />
                 Aktifkan suara
             </button>
+            @include('partials.printer-menu', ['mode' => 'kitchen'])
             @if($display)
                 <button type="button" @click="document.documentElement.requestFullscreen?.()" class="btn btn-secondary btn-md" aria-label="Layar penuh" title="Layar penuh">
                     <x-heroicon-o-arrows-pointing-out class="h-4 w-4" />

@@ -50,3 +50,24 @@ test('receipt text uses the full 80 mm width', function () {
     expect(collect($lines)->max(fn (string $l) => mb_strlen($l)))->toBe(48)
         ->and($lines[0])->toContain('Warung Contoh Rasa Nusantara');
 });
+
+test('kitchen checker lists what to cook without prices and fits the paper', function () {
+    $sale = receiptSale();
+    $sale->update(['notes' => 'Meja dekat jendela']);
+
+    $lines = ReceiptText::kitchenLines($sale, 32);
+    $text = implode("\n", $lines);
+
+    expect(collect($lines)->max(fn (string $l) => mb_strlen($l)))->toBeLessThanOrEqual(32)
+        ->and($text)->toContain('CHECKER DAPUR')
+        ->toContain('INV-2026-0001')
+        ->toContain('Bawa pulang')
+        ->toContain('Budi')
+        ->toContain('2 x Nasi Goreng Spesial Kampung')
+        ->toContain('    + Extra telur')
+        ->toContain('    * tanpa bawang')
+        ->toContain('1 x Es Teh')
+        ->toContain('Catatan: Meja dekat jendela')
+        ->toContain('Total item')
+        ->not->toContain('Rp');
+});

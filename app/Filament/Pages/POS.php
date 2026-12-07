@@ -640,7 +640,11 @@ class POS extends Page
      */
     protected function receiptPayload(Sale $sale): array
     {
-        return ['w32' => ReceiptText::lines($sale, 32), 'w48' => ReceiptText::lines($sale, 48)];
+        return [
+            'w32' => ReceiptText::lines($sale, 32),
+            'w48' => ReceiptText::lines($sale, 48),
+            'kitchen' => ['w32' => ReceiptText::kitchenLines($sale, 32), 'w48' => ReceiptText::kitchenLines($sale, 48)],
+        ];
     }
 
     public function addFirstMatch(): void

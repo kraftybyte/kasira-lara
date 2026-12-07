@@ -3,6 +3,7 @@
 use App\Filament\Pages\Kitchen;
 use App\Livewire\KitchenDisplay;
 use App\Models\Sale;
+use App\Models\SaleItem;
 use App\Models\Tenant;
 use App\Models\TenantSetting;
 use App\Models\User;
@@ -66,4 +67,19 @@ test('cashiers get the display link on the kitchen page and can rotate it, kitch
     $cook->tenants()->attach($tenant->id, ['status' => 'active']);
     $this->actingAs($cook);
     Livewire::test(Kitchen::class)->assertDontSee('Tautan layar pantau');
+});
+
+it('tells the kitchen screens which orders are new and embeds their checker lines', function () {
+    $tenant = Tenant::factory()->create(['slug' => 'warung-checker']);
+    TenantSetting::create(['tenant_id' => $tenant->id, 'kitchen_display_token' => 'tok-checker']);
+    $first = Sale::create(['tenant_id' => $tenant->id, 'invoice_number' => 'INV-C1', 'status' => 'pending', 'source' => 'customer', 'payment_method' => 'counter', 'grand_total' => 10000, 'customer_name' => 'Rani']);
+    SaleItem::create(['sale_id' => $first->id, 'product_name' => 'Soto Ayam', 'quantity' => 2, 'unit_price' => 5000, 'subtotal' => 10000, 'total' => 10000]);
+
+    $display = Livewire::test(KitchenDisplay::class, ['tenant' => 'warung-checker', 'token' => 'tok-checker'])
+        ->assertSee('data-ticket-id="'.$first->id.'"', false)
+        ->assertSee('2 x Soto Ayam');
+
+    $second = Sale::create(['tenant_id' => $tenant->id, 'invoice_number' => 'INV-C2', 'status' => 'pending', 'source' => 'customer', 'payment_method' => 'counter', 'grand_total' => 5000]);
+
+    $display->call('poll')->assertDispatched('kitchen-new-order', ids: [$second->id]);
 });

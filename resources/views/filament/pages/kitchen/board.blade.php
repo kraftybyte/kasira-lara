@@ -1,11 +1,27 @@
 {{-- Alpine: kedip + bip saat pesanan baru; AudioContext dibuat dari gestur pengguna lalu dipakai ulang --}}
 @once
 @push('scripts')
+@include('partials.thermal-printer')
 <script>
     window.kitchenAlerts = () => ({
-        flash: false, audio: null,
+        flash: false, audio: null, printed: JSON.parse(sessionStorage.getItem('kasira.kitchen.printed') || '[]'),
         enableSound() { try { this.audio = new (window.AudioContext || window.webkitAudioContext)(); this.audio.resume(); this.beep(); } catch (e) {} },
         beep() { if (! this.audio) return; try { const osc = this.audio.createOscillator(); const gain = this.audio.createGain(); osc.connect(gain); gain.connect(this.audio.destination); osc.frequency.value = 880; gain.gain.value = 0.2; osc.start(); osc.stop(this.audio.currentTime + 0.3); } catch (e) {} },
+        // Checker dapur: baris teks per kartu sudah disiapkan server di data-ticket (lebar 32/48 kolom)
+        async printTicket(id) {
+            const p = window.KasiraPrinter, card = document.querySelector('[data-ticket-id="' + id + '"]');
+            if (! p || ! p.connected() || ! card) return false;
+            const ticket = JSON.parse(card.dataset.ticket);
+            await p.print(ticket[p.width() === 48 ? 'w48' : 'w32'] ?? ticket.w32, {});
+            return true;
+        },
+        async printNew(ids) {
+            if ((localStorage.getItem('kasira.kitchen.autoprint') ?? '1') !== '1') return;
+            for (const id of ids) {
+                if (this.printed.includes(id)) continue;
+                try { if (await this.printTicket(id)) { this.printed.push(id); sessionStorage.setItem('kasira.kitchen.printed', JSON.stringify(this.printed.slice(-200))); } } catch (e) { console.warn('checker', e); }
+            }
+        },
     });
 </script>
 @endpush
@@ -35,15 +51,17 @@
                     @php
                         $waitMinutes = max(0, (int) $order->created_at->diffInMinutes());
                         $urgency = $waitMinutes >= $sop ? 'bg-red-600' : ($waitMinutes >= max(1, $sop - 5) ? 'bg-amber-500' : 'bg-gray-800 dark:bg-gray-700');
+                        // Checker dapur siap cetak untuk kartu ini (lebar kertas 58 mm = 32 kolom, 80 mm = 48 kolom)
+                        $ticket = ['w32' => \App\Services\ReceiptText::kitchenLines($order, 32), 'w48' => \App\Services\ReceiptText::kitchenLines($order, 48)];
                     @endphp
-                    <div class="card-hover overflow-hidden rounded-2xl bg-white shadow-sm dark:bg-gray-800">
+                    <div class="card-hover overflow-hidden rounded-2xl bg-white shadow-sm dark:bg-gray-800" data-ticket-id="{{ $order->id }}" data-ticket="{{ json_encode($ticket) }}">
                         {{-- Header --}}
                         <div class="{{ $urgency }} p-3 text-white">
                             <div class="flex items-center justify-between">
                                 <div class="flex items-center gap-2 min-w-0 flex-1">
-                                    <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white/20">
-                                        <x-heroicon-o-archive-box class="h-4 w-4" />
-                                    </div>
+                                    <button type="button" @click="printTicket({{ $order->id }}).then(ok => ok || alert('Printer dapur belum terhubung. Klik tombol Printer di atas.'))" class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white/20 hover:bg-white/30" title="Cetak checker" aria-label="Cetak checker pesanan {{ $order->invoice_number }}">
+                                        <x-heroicon-o-printer class="h-4 w-4" />
+                                    </button>
                                     <div class="min-w-0 flex-1">
                                         <p class="truncate text-xs font-bold text-white/90" title="{{ $order->invoice_number }}">{{ $order->invoice_number }}</p>
                                         <p class="truncate text-[11px] text-white/70">{{ $order->table?->name ?? 'Tanpa Meja' }}@if ($order->customer_name) &middot; {{ $order->customer_name }}@endif</p>

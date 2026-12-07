@@ -107,6 +107,60 @@ class ReceiptText
         return $lines;
     }
 
+    /**
+     * Checker dapur: tiket untuk juru masak tanpa harga, item ditulis besar-jumlah-dulu, varian dan catatan ikut.
+     *
+     * @return array<int, string>
+     */
+    public static function kitchenLines(Sale $sale, int $width = 32): array
+    {
+        $sale->loadMissing(['items.modifiers', 'table', 'tenant']);
+        $rule = str_repeat('-', $width);
+        $lines = [];
+        $push = function (string $text, string $indent = '') use (&$lines, $width): void {
+            foreach (self::wrap($text, $width - mb_strlen($indent)) as $line) {
+                $lines[] = $indent.$line;
+            }
+        };
+        $row = function (string $left, string $right) use (&$lines, $width): void {
+            $space = $width - mb_strlen($right) - 1;
+            $left = mb_strlen($left) > $space ? mb_substr($left, 0, max(0, $space)) : $left;
+            $lines[] = $left.str_repeat(' ', max(1, $width - mb_strlen($left) - mb_strlen($right))).$right;
+        };
+        $qty = fn (float $n): string => rtrim(rtrim(number_format($n, 2, ',', '.'), '0'), ',');
+        $timezone = $sale->tenant?->timezone ?? config('app.timezone');
+
+        $lines[] = str_pad('*** CHECKER DAPUR ***', $width, ' ', STR_PAD_BOTH);
+        $lines[] = $rule;
+        $row('No', (string) $sale->invoice_number);
+        $row('Meja', $sale->table?->name ?? 'Bawa pulang');
+        $row('Jam', $sale->created_at->setTimezone($timezone)->format('d/m H:i'));
+        $customerName = $sale->customer?->name ?? $sale->customer_name;
+        if (filled($customerName)) {
+            $row('Pelanggan', (string) $customerName);
+        }
+        $lines[] = $rule;
+
+        $count = 0.0;
+        foreach ($sale->items as $item) {
+            $count += (float) $item->quantity;
+            $push($qty((float) $item->quantity).' x '.$item->product_name);
+            foreach ($item->modifiers as $modifier) {
+                $push('+ '.($modifier->modifier_name ?? $modifier->name), '    ');
+            }
+            if (filled($item->notes)) {
+                $push('* '.$item->notes, '    ');
+            }
+        }
+        $lines[] = $rule;
+        if (filled($sale->notes)) {
+            $push('Catatan: '.$sale->notes);
+        }
+        $row('Total item', $qty($count));
+
+        return $lines;
+    }
+
     public static function methodLabel(string $method): string
     {
         return match ($method) {
