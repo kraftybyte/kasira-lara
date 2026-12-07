@@ -94,8 +94,8 @@ class Kitchen extends Page
     {
         $currentIds = $this->pendingOrders->pluck('id')->all();
 
-        if (array_diff($currentIds, $this->seenOrderIds) !== []) {
-            $this->dispatch('kitchen-new-order');
+        if (($newIds = array_values(array_diff($currentIds, $this->seenOrderIds))) !== []) {
+            $this->dispatch('kitchen-new-order', ids: $newIds);
         }
 
         $this->seenOrderIds = $currentIds;

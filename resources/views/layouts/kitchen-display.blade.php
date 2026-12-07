@@ -6,6 +6,8 @@
     <meta name="robots" content="noindex">
     @include('partials.pwa-head', ['pwaStart' => request()->getRequestUri()])
     <title>{{ $title ?? 'Layar Dapur' }}</title>
+    {{-- Variabel warna Filament (--gray-*, --primary-*): tanpa ini utilitas abu-abu dan dark: tidak punya nilai di luar panel --}}
+    @filamentStyles
     @vite('resources/css/filament/admin/theme.css')
     <style>
         @media (min-width: 1024px) { html { font-size: 20px; } }
