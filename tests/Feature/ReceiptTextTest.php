@@ -57,8 +57,11 @@ test('kitchen checker lists what to cook without prices and fits the paper', fun
 
     $lines = ReceiptText::kitchenLines($sale, 32);
     $text = implode("\n", $lines);
+    $visible = fn (string $l) => str_replace([ReceiptText::BIG, ReceiptText::TALL], '', $l);
 
-    expect(collect($lines)->max(fn (string $l) => mb_strlen($l)))->toBeLessThanOrEqual(32)
+    expect(collect($lines)->max(fn (string $l) => mb_strlen($visible($l))))->toBeLessThanOrEqual(32)
+        ->and($lines[0])->toBe(ReceiptText::BIG.'#1 Bawa pulang')
+        ->and($text)->toContain(ReceiptText::TALL.'2 x Nasi Goreng Spesial Kampung')
         ->and($text)->toContain('CHECKER DAPUR')
         ->toContain('INV-2026-0001')
         ->toContain('Bawa pulang')
