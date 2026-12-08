@@ -107,8 +107,13 @@ class ReceiptText
         return $lines;
     }
 
+    /** Awalan baris untuk printer: BIG = lebar+tinggi 2x (maks setengah kolom), TALL = tinggi 2x + tebal. */
+    public const BIG = '[[BIG]]';
+
+    public const TALL = '[[TALL]]';
+
     /**
-     * Checker dapur: tiket untuk juru masak tanpa harga, item ditulis besar-jumlah-dulu, varian dan catatan ikut.
+     * Checker dapur: tiket untuk juru masak tanpa harga. Nomor antrean besar di atas, nama menu tinggi 2x, varian dan catatan ikut.
      *
      * @return array<int, string>
      */
@@ -130,10 +135,15 @@ class ReceiptText
         $qty = fn (float $n): string => rtrim(rtrim(number_format($n, 2, ',', '.'), '0'), ',');
         $timezone = $sale->tenant?->timezone ?? config('app.timezone');
 
+        // Nomor antrean = urutan harian di nomor invoice (INV-YYYYMMDD-0012-xxxx -> #12), dicetak 2x besar bersama meja
+        $tableName = $sale->table?->name ?? 'Bawa pulang';
+        if (preg_match('/-\d{8}-(\d{3,5})\b/', (string) $sale->invoice_number, $m) || preg_match('/-(\d{3,5})$/', (string) $sale->invoice_number, $m)) {
+            $lines[] = self::BIG.mb_substr('#'.ltrim($m[1], '0').' '.$tableName, 0, intdiv($width, 2));
+        }
         $lines[] = str_pad('*** CHECKER DAPUR ***', $width, ' ', STR_PAD_BOTH);
         $lines[] = $rule;
         $row('No', (string) $sale->invoice_number);
-        $row('Meja', $sale->table?->name ?? 'Bawa pulang');
+        $row('Meja', $tableName);
         $row('Jam', $sale->created_at->setTimezone($timezone)->format('d/m H:i'));
         $customerName = $sale->customer?->name ?? $sale->customer_name;
         if (filled($customerName)) {
@@ -144,7 +154,9 @@ class ReceiptText
         $count = 0.0;
         foreach ($sale->items as $item) {
             $count += (float) $item->quantity;
-            $push($qty((float) $item->quantity).' x '.$item->product_name);
+            foreach (self::wrap($qty((float) $item->quantity).' x '.$item->product_name, $width) as $line) {
+                $lines[] = self::TALL.$line;
+            }
             foreach ($item->modifiers as $modifier) {
                 $push('+ '.($modifier->modifier_name ?? $modifier->name), '    ');
             }

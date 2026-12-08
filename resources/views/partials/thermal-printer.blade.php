@@ -61,7 +61,15 @@
             const enc = new TextEncoder();
             const ascii = s => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\x20-\x7e]/g, '?');
             const parts = [[0x1b, 0x40]];
-            for (const l of lines) parts.push(Array.from(enc.encode(ascii(l) + '\n')));
+            for (const l of lines) {
+                // Awalan [[BIG]] / [[TALL]] dari ReceiptText: ukuran huruf lewat GS ! dan tebal lewat ESC E, lalu kembali normal
+                const big = String(l).startsWith('[[BIG]]'), tall = String(l).startsWith('[[TALL]]');
+                const text = big ? String(l).slice(7) : tall ? String(l).slice(8) : l;
+                if (big) parts.push([0x1b, 0x45, 0x01, 0x1d, 0x21, 0x11]);
+                if (tall) parts.push([0x1b, 0x45, 0x01, 0x1d, 0x21, 0x01]);
+                parts.push(Array.from(enc.encode(ascii(text) + '\n')));
+                if (big || tall) parts.push([0x1d, 0x21, 0x00, 0x1b, 0x45, 0x00]);
+            }
             parts.push([0x1b, 0x64, 0x03, 0x1d, 0x56, 0x42, 0x00]);
             if (opts && opts.drawer) parts.push([0x1b, 0x70, 0x00, 0x19, 0xfa]);
             return new Uint8Array(parts.flat());
