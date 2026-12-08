@@ -23,5 +23,5 @@
         </div>
     </div>
 
-    @include('filament.pages.kitchen.board', ['pendingOrders' => $pendingOrders, 'readyOrders' => $readyOrders, 'sop' => $sop, 'display' => true, 'readonly' => true])
+    @include('filament.pages.kitchen.board', ['pendingOrders' => $pendingOrders, 'readyOrders' => $readyOrders, 'sop' => $sop, 'display' => true, 'readonly' => true, 'checkerBase' => $checkerBase])
 </div>

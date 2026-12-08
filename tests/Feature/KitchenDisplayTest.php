@@ -77,6 +77,7 @@ it('tells the kitchen screens which orders are new and embeds their checker line
 
     $display = Livewire::test(KitchenDisplay::class, ['tenant' => 'warung-checker', 'token' => 'tok-checker'])
         ->assertSee('data-ticket-id="'.$first->id.'"', false)
+        ->assertSee('data-checker-url="'.route('kitchen.display.checker', [$tenant, 'tok-checker', $first]).'"', false)
         ->assertSee('2 x Soto Ayam');
 
     $second = Sale::create(['tenant_id' => $tenant->id, 'invoice_number' => 'INV-C2', 'status' => 'pending', 'source' => 'customer', 'payment_method' => 'counter', 'grand_total' => 5000]);
