@@ -41,8 +41,8 @@ class TablesOverview extends Page
     {
         $user = auth()->user();
 
-        // Only: super_admin, owner, kepala_toko can access Tables
-        return $user->hasAnyRole(['super_admin', 'owner', 'kepala_toko']);
+        // Bawaan: super_admin, owner, kepala_toko. Peran lain (mis. cashier) lewat izin "View:TablesOverview" di halaman Akses
+        return $user->hasAnyRole(['super_admin', 'owner', 'kepala_toko']) || $user->can('View:TablesOverview');
     }
 
     #[Computed]
