@@ -10,7 +10,7 @@
         async pair(kind) { this.error = null; try { const ok = kind === 'usb' ? await window.KasiraPrinter.pairUsb() : await window.KasiraPrinter.pairBle(); if (!ok) this.error = 'Printer tidak bisa dibuka. Di Windows, printer USB biasanya dipegang driver bawaan: pakai Bluetooth, atau ganti drivernya ke WinUSB.'; } catch (e) { this.error = e.message; } },
         setWidth(w) { this.width = w; window.KasiraPrinter.setWidth(w); },
         test() { window.KasiraPrinter.print(['Tes cetak Kasira', new Date().toLocaleString('id-ID'), '', 'Printer siap dipakai'], {}).catch(e => this.error = e.message); } }"
-    class="relative z-40"
+    class="relative"
     @click.outside="open = false"
 >
     <button type="button" @click="open = ! open" class="btn btn-md whitespace-nowrap" :class="connected ? 'bg-emerald-600 text-white' : 'btn-secondary'" aria-label="Printer termal">
