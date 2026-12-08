@@ -105,6 +105,6 @@
     </div>
     @endunless
 
-    @include('filament.pages.kitchen.board', ['pendingOrders' => $this->pendingOrders, 'readyOrders' => $this->readyOrders, 'sop' => $this->sopMinutes, 'display' => $display, 'readonly' => false])
+    @include('filament.pages.kitchen.board', ['pendingOrders' => $this->pendingOrders, 'readyOrders' => $this->readyOrders, 'sop' => $this->sopMinutes, 'display' => $display, 'readonly' => false, 'checkerBase' => url('/admin/'.$this->getTenant()?->getRouteKey().'/checker')])
     </div>
 </x-filament-panels::page>

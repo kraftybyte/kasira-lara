@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Models\Sale;
 use App\Models\Tenant;
 use App\Models\TenantSetting;
+use App\Services\Plan;
+use App\Services\ReceiptText;
 
 class ReceiptController extends Controller
 {
@@ -65,5 +67,37 @@ class ReceiptController extends Controller
                 'receiptSetting' => $receiptSetting,
             ]
         );
+    }
+
+    /**
+     * Checker dapur versi HTML untuk dialog cetak browser: jalur cadangan saat printer tidak bisa dipasangkan lewat USB/Bluetooth.
+     */
+    public function checker(Tenant $tenant, Sale $sale)
+    {
+        abort_unless(auth()->user()?->canAccessTenant($tenant), 404);
+
+        return $this->renderChecker($tenant, $sale);
+    }
+
+    /** Sama seperti checker(), tapi dibuka dari layar dapur bertoken tanpa login. */
+    public function displayChecker(Tenant $tenant, string $token, Sale $sale)
+    {
+        $expected = TenantSetting::where('tenant_id', $tenant->id)->value('kitchen_display_token');
+        abort_unless(filled($expected) && hash_equals((string) $expected, $token), 404);
+
+        return $this->renderChecker($tenant, $sale);
+    }
+
+    private function renderChecker(Tenant $tenant, Sale $sale)
+    {
+        abort_unless((int) $sale->tenant_id === (int) $tenant->id, 404);
+        abort_unless(Plan::allows($tenant, 'kitchen'), 404);
+
+        $size = request()->query('size') === '58' ? 58 : 80;
+
+        return response()->view('receipts.checker', [
+            'size' => $size,
+            'lines' => ReceiptText::kitchenLines($sale, $size === 58 ? 32 : 48),
+        ]);
     }
 }

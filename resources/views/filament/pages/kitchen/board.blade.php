@@ -7,10 +7,16 @@
         flash: false, audio: null, printed: JSON.parse(sessionStorage.getItem('kasira.kitchen.printed') || '[]'),
         enableSound() { try { this.audio = new (window.AudioContext || window.webkitAudioContext)(); this.audio.resume(); this.beep(); } catch (e) {} },
         beep() { if (! this.audio) return; try { const osc = this.audio.createOscillator(); const gain = this.audio.createGain(); osc.connect(gain); gain.connect(this.audio.destination); osc.frequency.value = 880; gain.gain.value = 0.2; osc.start(); osc.stop(this.audio.currentTime + 0.3); } catch (e) {} },
-        // Checker dapur: baris teks per kartu sudah disiapkan server di data-ticket (lebar 32/48 kolom)
-        async printTicket(id) {
+        // Checker dapur: baris teks per kartu sudah disiapkan server di data-ticket (lebar 32/48 kolom).
+        // Tanpa printer USB/Bluetooth, tombol kartu membuka halaman checker untuk dialog cetak browser (printer LAN/driver, iPad).
+        async printTicket(id, dialog = false) {
             const p = window.KasiraPrinter, card = document.querySelector('[data-ticket-id="' + id + '"]');
-            if (! p || ! p.connected() || ! card) return false;
+            if (! card) return false;
+            if (! p || ! p.connected()) {
+                if (! dialog) return false;
+                window.open(card.dataset.checkerUrl + '?size=' + (p && p.width() === 48 ? 80 : 58), '_blank', 'width=420,height=720');
+                return true;
+            }
             const ticket = JSON.parse(card.dataset.ticket);
             await p.print(ticket[p.width() === 48 ? 'w48' : 'w32'] ?? ticket.w32, {});
             return true;
@@ -54,12 +60,12 @@
                         // Checker dapur siap cetak untuk kartu ini (lebar kertas 58 mm = 32 kolom, 80 mm = 48 kolom)
                         $ticket = ['w32' => \App\Services\ReceiptText::kitchenLines($order, 32), 'w48' => \App\Services\ReceiptText::kitchenLines($order, 48)];
                     @endphp
-                    <div class="card-hover overflow-hidden rounded-2xl bg-white shadow-sm dark:bg-gray-800" data-ticket-id="{{ $order->id }}" data-ticket="{{ json_encode($ticket) }}">
+                    <div class="card-hover overflow-hidden rounded-2xl bg-white shadow-sm dark:bg-gray-800" data-ticket-id="{{ $order->id }}" data-ticket="{{ json_encode($ticket) }}" data-checker-url="{{ $checkerBase }}/{{ $order->id }}">
                         {{-- Header --}}
                         <div class="{{ $urgency }} p-3 text-white">
                             <div class="flex items-center justify-between">
                                 <div class="flex items-center gap-2 min-w-0 flex-1">
-                                    <button type="button" @click="printTicket({{ $order->id }}).then(ok => ok || alert('Printer dapur belum terhubung. Klik tombol Printer di atas.'))" class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white/20 hover:bg-white/30" title="Cetak checker" aria-label="Cetak checker pesanan {{ $order->invoice_number }}">
+                                    <button type="button" @click="printTicket({{ $order->id }}, true)" class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white/20 hover:bg-white/30" title="Cetak checker" aria-label="Cetak checker pesanan {{ $order->invoice_number }}">
                                         <x-heroicon-o-printer class="h-4 w-4" />
                                     </button>
                                     <div class="min-w-0 flex-1">

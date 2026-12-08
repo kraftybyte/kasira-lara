@@ -50,6 +50,10 @@ Route::get('/manifest.webmanifest', [PwaController::class, 'manifest'])->name('p
 Route::get('/kitchen-display/{tenant}/{token}', KitchenDisplay::class)
     ->name('kitchen.display');
 
+// Checker dapur lewat dialog cetak browser (printer LAN/driver, iPad) dari layar dapur bertoken
+Route::get('/kitchen-display/{tenant}/{token}/checker/{sale}', [ReceiptController::class, 'displayChecker'])
+    ->name('kitchen.display.checker');
+
 // Layar pelanggan tanpa login (token dari POS): tab kedua atau tablet menghadap pembeli, satu layar per kasir
 Route::get('/customer-display/{tenant}/{token}/{user}', CustomerDisplay::class)
     ->whereNumber('user')
@@ -71,6 +75,10 @@ Route::middleware(['auth'])
         [ReceiptController::class, 'show']
     )
     ->name('receipt.show');
+
+Route::middleware(['auth'])
+    ->get('/admin/{tenant}/checker/{sale}', [ReceiptController::class, 'checker'])
+    ->name('checker.show');
 
 /*
 |--------------------------------------------------------------------------

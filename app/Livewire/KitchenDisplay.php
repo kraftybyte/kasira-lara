@@ -20,6 +20,9 @@ class KitchenDisplay extends Component
     #[Locked]
     public int $tenantId;
 
+    #[Locked]
+    public string $token;
+
     /** @var array<int, int> */
     #[Locked]
     public array $seenOrderIds = [];
@@ -33,6 +36,7 @@ class KitchenDisplay extends Component
         abort_unless(Plan::allows($tenantModel, 'kitchen'), 404);
 
         $this->tenantId = (int) $tenantModel->id;
+        $this->token = $token;
         $this->seenOrderIds = KitchenBoard::pending($this->tenantId)->pluck('id')->all();
     }
 
@@ -56,6 +60,7 @@ class KitchenDisplay extends Component
             'pendingOrders' => KitchenBoard::pending($this->tenantId),
             'readyOrders' => KitchenBoard::ready($this->tenantId),
             'sop' => KitchenBoard::sopMinutes($this->tenantId),
+            'checkerBase' => route('kitchen.display', [$tenant, $this->token]).'/checker',
         ])->title('Layar Dapur '.$tenant->name);
     }
 }
