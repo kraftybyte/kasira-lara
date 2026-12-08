@@ -83,35 +83,51 @@ class RoleResource extends Resource
         return 'Pengaturan';
     }
 
-    // Role berlaku global untuk semua tenant, jadi hanya super_admin yang boleh mengelolanya.
+    // Role berlaku global untuk semua tenant: super_admin selalu boleh; peran lain lewat izin Shield (ViewAny:Role dst.)
+    // dan tidak pernah melihat atau mengubah peran super_admin.
+    protected static function allowed(string $permission, mixed $record = null): bool
+    {
+        $user = auth()->user();
+
+        if (! $user) {
+            return false;
+        }
+
+        if ($user->hasRole('super_admin')) {
+            return true;
+        }
+
+        return $record?->name !== 'super_admin' && $user->can($permission);
+    }
+
     public static function canViewAny(): bool
     {
-        return (bool) auth()->user()?->hasRole('super_admin');
+        return static::allowed('ViewAny:Role');
     }
 
     public static function canCreate(): bool
     {
-        return static::canViewAny();
+        return static::allowed('Create:Role');
     }
 
     public static function canEdit($record): bool
     {
-        return static::canViewAny();
+        return static::allowed('Update:Role', $record);
     }
 
     public static function canView($record): bool
     {
-        return static::canViewAny();
+        return static::allowed('View:Role', $record);
     }
 
     public static function canDelete($record): bool
     {
-        return static::canViewAny();
+        return static::allowed('Delete:Role', $record);
     }
 
     public static function canDeleteAny(): bool
     {
-        return static::canViewAny();
+        return static::allowed('DeleteAny:Role');
     }
 
     /**
@@ -120,7 +136,8 @@ class RoleResource extends Resource
     #[Override]
     public static function getEloquentQuery(): Builder
     {
-        return parent::getEloquentQuery()->withoutGlobalScopes();
+        return parent::getEloquentQuery()->withoutGlobalScopes()
+            ->when(! auth()->user()?->hasRole('super_admin'), fn (Builder $query) => $query->where('name', '!=', 'super_admin'));
     }
 
     #[Override]

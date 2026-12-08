@@ -40,7 +40,7 @@ class Kitchen extends Page
 
         // All roles can access Kitchen: super_admin, owner, kepala_toko, cashier, kitchen
         // Kitchen staff need to see orders
-        return $user->hasAnyRole(['super_admin', 'owner', 'kepala_toko', 'cashier', 'kitchen'])
+        return ($user->hasAnyRole(['super_admin', 'owner', 'kepala_toko', 'cashier', 'kitchen']) || $user->can('View:Kitchen'))
             && Plan::allows(Filament::getTenant(), 'kitchen');
     }
 
