@@ -57,7 +57,9 @@ class PromotionResource extends Resource
      */
     protected static function managesPromotions(): bool
     {
-        return (bool) auth()->user()?->hasAnyRole(['super_admin', 'owner', 'kepala_toko']) && Plan::allows(Filament::getTenant(), 'promos');
+        $user = auth()->user();
+
+        return (bool) $user && ($user->hasAnyRole(['super_admin', 'owner', 'kepala_toko']) || $user->can('ViewAny:Promotion')) && Plan::allows(Filament::getTenant(), 'promos');
     }
 
     public static function canViewAny(): bool

@@ -30,7 +30,9 @@ class Subscription extends Page
 
     public static function canAccess(): bool
     {
-        return (bool) auth()->user()?->hasAnyRole(['super_admin', 'owner', 'kepala_toko']);
+        $user = auth()->user();
+
+        return (bool) $user && ($user->hasAnyRole(['super_admin', 'owner', 'kepala_toko']) || $user->can('View:Subscription'));
     }
 
     /**

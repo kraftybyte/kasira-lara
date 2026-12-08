@@ -36,8 +36,8 @@ class IngredientReport extends Page
     {
         $user = auth()->user();
 
-        // Only: super_admin, owner, kepala_toko can access Ingredient Report
-        return $user->hasAnyRole(['super_admin', 'owner', 'kepala_toko']) && Plan::allows(Filament::getTenant(), 'ingredients');
+        // Peran bawaan, atau izin "View:IngredientReport" yang dicentang di halaman Akses
+        return ($user->hasAnyRole(['super_admin', 'owner', 'kepala_toko']) || $user->can('View:IngredientReport')) && Plan::allows(Filament::getTenant(), 'ingredients');
     }
 
     /*

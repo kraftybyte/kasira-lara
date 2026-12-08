@@ -56,17 +56,8 @@ class TenantSettings extends Page implements HasForms
     {
         $user = auth()->user();
 
-        // Super admin can always access
-        if ($user->hasRole('super_admin')) {
-            return true;
-        }
-
-        // Owner can access TenantSettings
-        if ($user->hasRole('owner')) {
-            return true;
-        }
-
-        return false;
+        // Peran bawaan, atau izin "View:TenantSettings" yang dicentang di halaman Akses
+        return $user->hasAnyRole(['super_admin', 'owner']) || $user->can('View:TenantSettings');
     }
 
     public function mount(): void

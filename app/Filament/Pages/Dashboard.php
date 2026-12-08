@@ -54,8 +54,8 @@ class Dashboard extends Page
     {
         $user = auth()->user();
 
-        // All roles can access Dashboard
-        return $user->hasAnyRole(['super_admin', 'owner', 'kepala_toko', 'cashier']);
+        // Peran bawaan, atau izin "View:Dashboard" yang dicentang di halaman Akses
+        return $user->hasAnyRole(['super_admin', 'owner', 'kepala_toko', 'cashier']) || $user->can('View:Dashboard');
     }
 
     protected function getStartDate(): CarbonInterface

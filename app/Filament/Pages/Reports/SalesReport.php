@@ -41,9 +41,8 @@ class SalesReport extends Page
     {
         $user = auth()->user();
 
-        // Only: super_admin, owner, kepala_toko can access Sales Report
-        // NOT: cashier, kitchen
-        return $user->hasAnyRole(['super_admin', 'owner', 'kepala_toko']);
+        // Peran bawaan, atau izin "View:SalesReport" yang dicentang di halaman Akses
+        return $user->hasAnyRole(['super_admin', 'owner', 'kepala_toko']) || $user->can('View:SalesReport');
     }
 
     /*

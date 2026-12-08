@@ -51,17 +51,8 @@ class POS extends Page
     {
         $user = auth()->user();
 
-        // Super admin and owner can always access
-        if ($user->hasRole('super_admin') || $user->hasRole('owner')) {
-            return true;
-        }
-
-        // Cashier and kepala_toko can access POS
-        if ($user->hasRole('cashier') || $user->hasRole('kepala_toko')) {
-            return true;
-        }
-
-        return false;
+        // Peran bawaan, atau izin "View:Pos" yang dicentang di halaman Akses
+        return $user->hasAnyRole(['super_admin', 'owner', 'kepala_toko', 'cashier']) || $user->can('View:Pos');
     }
 
     /**
