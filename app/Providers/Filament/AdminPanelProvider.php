@@ -72,6 +72,7 @@ class AdminPanelProvider extends PanelProvider
 
             // PWA: manifest, ikon layar utama, service worker
             ->renderHook(PanelsRenderHook::HEAD_END, fn (): string => view('partials.pwa-head')->render())
+            ->renderHook(PanelsRenderHook::BODY_END, fn (): string => view('partials.error-popup')->render())
 
             // Pil pemberitahuan operasional di kiri avatar
             ->renderHook(PanelsRenderHook::USER_MENU_BEFORE, fn (): string => Blade::render("@livewire('ops-alerts')"))
