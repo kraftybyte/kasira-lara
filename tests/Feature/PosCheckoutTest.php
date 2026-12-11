@@ -12,6 +12,7 @@ use App\Models\Table;
 use App\Models\Tenant;
 use App\Models\TenantSetting;
 use App\Models\User;
+use App\Services\ReceiptText;
 use App\Services\SaleCancellationService;
 use Filament\Facades\Filament;
 use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
@@ -432,4 +433,25 @@ test('edc payment records the full amount with no change', function () {
         ->and((float) $sale->paid_amount)->toBe((float) $sale->grand_total)
         ->and((float) $sale->change_amount)->toBe(0.0)
         ->and(Payment::where('sale_id', $sale->id)->value('method'))->toBe('edc');
+});
+
+it('keeps a typed buyer name on a sale without table or customer account and prints it', function () {
+    [$tenant] = posOwner();
+    $nasi = posProduct($tenant, 'Nasi Goreng', 20000);
+
+    $pos = Livewire::test(POS::class)
+        ->call('addToCart', $nasi)
+        ->set('customerName', '  Budi  ')
+        ->assertSee('Pelanggan: Budi')
+        ->set('paymentMethod', 'cash')
+        ->set('paidAmount', 20000)
+        ->call('processPayment')
+        ->assertSet('customerName', null);
+
+    $sale = Sale::latest('id')->first();
+
+    expect($sale->customer_name)->toBe('Budi')
+        ->and($sale->table_id)->toBeNull()
+        ->and($sale->customer_id)->toBeNull()
+        ->and(implode("\n", ReceiptText::kitchenLines($sale, 32)))->toContain('Pelanggan')->toContain('Budi');
 });

@@ -443,7 +443,7 @@
                             </div>
 
                             <span class="text-sm font-semibold text-gray-900 dark:text-white">
-                                Pelanggan: {{ $selectedCustomerName ?? 'Umum' }}
+                                Pelanggan: {{ $selectedCustomerName ?? (trim((string) $customerName) ?: 'Umum') }}
                             </span>
 
                         </div>
@@ -478,6 +478,18 @@
 
                     {{-- CUSTOMER CONTENT --}}
                     <div class="space-y-2.5 p-3" x-show="expanded" x-cloak>
+
+                        {{-- NAMA PEMBELI TANPA AKUN: cukup diketik, tanpa daftar pelanggan --}}
+                        @unless ($customerId)
+                            <input
+                                type="text"
+                                wire:model.live.blur="customerName"
+                                maxlength="100"
+                                placeholder="Nama pembeli (opsional), mis. Budi"
+                                aria-label="Nama pembeli"
+                                class="block w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-900 outline-none transition placeholder:text-gray-400 focus:border-red-500 focus:ring-1 focus:ring-red-500 dark:border-gray-700 dark:bg-gray-800 dark:text-white dark:placeholder:text-gray-500"
+                            >
+                        @endunless
 
 
                         {{-- =================================================
@@ -1187,6 +1199,11 @@
                                     @endforeach
                                 </x-filament::input.select>
                             </x-filament::input.wrapper>
+                            @unless ($customerId)
+                                <x-filament::input.wrapper class="mt-2">
+                                    <x-filament::input type="text" wire:model.live.blur="customerName" maxlength="100" placeholder="Nama pembeli (opsional), mis. Budi" aria-label="Nama pembeli" />
+                                </x-filament::input.wrapper>
+                            @endunless
                         </div>
 
                         {{-- MEMBER INFO --}}
@@ -1339,6 +1356,8 @@
     <div x-data="{
         show: false, countdown: 5, invoice: '-', total: 0, change: 0, pointsEarned: 0, customerPoints: 0, receiptUrl: null, timer: null, receipt: null, method: null,
         thermal() { return window.KasiraPrinter && window.KasiraPrinter.connected() && this.receipt; },
+        // Struk lewat dialog browser ikut lebar kertas yang dipilih di menu Printer (58/80 mm); tanpa pilihan, bawaan halaman struk
+        dialogUrl() { const w = localStorage.getItem('kasira.printer.width'); return w ? this.receiptUrl + (this.receiptUrl.includes('?') ? '&' : '?') + 'size=' + (w === '48' ? '80mm' : '58mm') : this.receiptUrl; },
         openPopup(data) {
             this.receipt = data.receipt ?? null;
             this.method = data.paymentMethod ?? null;
@@ -1378,11 +1397,11 @@
                 const checker = localStorage.getItem('kasira.pos.checker') === '1' && this.receipt.kitchen ? (this.receipt.kitchen[key] ?? this.receipt.kitchen.w32) : null;
                 p.print(lines, { drawer: this.method === 'cash' })
                     .then(() => checker && p.print(checker, {}))
-                    .catch(() => { if (this.receiptUrl) window.open(this.receiptUrl, '_blank', 'width=420,height=700,scrollbars=yes,resizable=yes'); });
+                    .catch(() => { if (this.receiptUrl) window.open(this.dialogUrl(), '_blank', 'width=420,height=700,scrollbars=yes,resizable=yes'); });
                 this.show = false; return;
             }
             if (!this.receiptUrl) { this.show = false; return; }
-            window.open(this.receiptUrl, '_blank', 'width=420,height=700,scrollbars=yes,resizable=yes');
+            window.open(this.dialogUrl(), '_blank', 'width=420,height=700,scrollbars=yes,resizable=yes');
             this.show = false;
         },
         skip() { if (this.timer) clearInterval(this.timer), this.timer = null; this.show = false; }
