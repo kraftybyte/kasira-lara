@@ -89,6 +89,9 @@ class POS extends Page
 
     public ?int $customerId = null;
 
+    /** Nama pembeli tanpa akun pelanggan (bawa pulang / tanpa meja); tampil di struk, checker, dan kartu dapur */
+    public ?string $customerName = null;
+
     public string $paymentMethod = 'cash';
 
     public float|int|string $paidAmount = 0;
@@ -1446,6 +1449,7 @@ class POS extends Page
                         // Update existing bill to completed
                         $existingBill->update([
                             'customer_id' => $customerId ?? $existingBill->customer_id,
+                            'customer_name' => $this->customerNameValue() ?? $existingBill->customer_name,
                             'subtotal' => $subtotal,
                             'discount' => $pricing['discount'],
                             'promotion_id' => $pricing['promotion_id'],
@@ -1486,6 +1490,8 @@ class POS extends Page
                                 'table_id' => $table_id,
 
                                 'customer_id' => $customerId,
+
+                                'customer_name' => $this->customerNameValue(),
 
                                 'reservation_id' => $this->reservationId,
 
@@ -1694,6 +1700,7 @@ class POS extends Page
             $this->paidAmount = 0;
 
             $this->customerId = null;
+            $this->customerName = null;
 
             $this->paymentNotes = '';
             $this->resetDiscountState();
@@ -2546,6 +2553,14 @@ class POS extends Page
     {
         $this->cart = $this->cartFromSales(collect([$sale->load(['items.product', 'items.modifiers'])]));
         $this->customerId = $sale->customer_id;
+        $this->customerName = $sale->customer_name;
+    }
+
+    protected function customerNameValue(): ?string
+    {
+        $name = trim((string) $this->customerName);
+
+        return $name === '' ? null : mb_substr($name, 0, 100);
     }
 
     /*
@@ -2650,6 +2665,7 @@ class POS extends Page
                 'tenant_id' => $tenantId,
                 'table_id' => $table->id,
                 'customer_id' => $this->customerId,
+                'customer_name' => $this->customerNameValue(),
                 'reservation_id' => $this->reservationId,
                 'user_id' => auth()->id(),
                 'invoice_number' => $invoiceNumber,
@@ -2898,6 +2914,7 @@ class POS extends Page
                     'tenant_id' => $tenantId,
                     'table_id' => $this->selectedTable?->id,
                     'customer_id' => $this->customerId ? Customer::where('tenant_id', $tenantId)->whereKey($this->customerId)->value('id') : null,
+                    'customer_name' => $this->customerNameValue(),
                     'reservation_id' => $this->reservationId,
                     'user_id' => Auth::id(),
                     'invoice_number' => $invoiceNumber,
@@ -3329,6 +3346,7 @@ class POS extends Page
                     'tenant_id' => $tenantId,
                     'table_id' => $this->selectedTable?->id,
                     'customer_id' => $this->customerId ? Customer::where('tenant_id', $tenantId)->whereKey($this->customerId)->value('id') : null,
+                    'customer_name' => $this->customerNameValue(),
                     'reservation_id' => $this->reservationId,
                     'user_id' => Auth::id(),
                     'invoice_number' => $invoiceNumber,
