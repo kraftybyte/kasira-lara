@@ -25,7 +25,8 @@ test('a cashier with the sale permissions can open and save the transaction edit
     $this->get(route('filament.admin.resources.sales.edit', ['tenant' => 'kasira-demo', 'record' => $sale]))->assertOk();
 
     Livewire::test(EditSale::class, ['record' => $sale->getRouteKey()])
-        ->assertFormSet(['payment_status' => 'paid', 'status' => 'completed'])
+        ->assertFormFieldDoesNotExist('grand_total')
+        ->assertFormFieldDoesNotExist('status')
         ->fillForm(['notes' => 'dibayar belakangan'])
         ->call('save')
         ->assertHasNoFormErrors();

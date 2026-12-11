@@ -3,8 +3,6 @@
 namespace App\Filament\Resources\Sales\Tables;
 
 use Filament\Actions\Action;
-use Filament\Actions\BulkActionGroup;
-use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
 use Filament\Facades\Filament;
@@ -334,25 +332,6 @@ class SalesTable
                         ).'?size=80mm';
                     })
                     ->openUrlInNewTab(),
-
-            ])
-
-            /*
-            |--------------------------------------------------------------------------
-            | BULK ACTIONS
-            |--------------------------------------------------------------------------
-            */
-
-            ->toolbarActions([
-
-                BulkActionGroup::make([
-
-                    DeleteBulkAction::make()
-                        ->visible(function () {
-                            return auth()->user()->can('DeleteAny:Sale');
-                        }),
-
-                ]),
 
             ]);
     }
