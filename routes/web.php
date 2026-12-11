@@ -28,6 +28,7 @@ Route::get('/order/{tenant}/{table}/checkout', function ($tenant, $table) {
 })->name('customer.order.checkout.get');
 
 Route::post('/order/{tenant}/{table}/checkout', [CustomerOrderController::class, 'checkout'])
+    ->middleware('throttle:30,1')
     ->name('customer.order.checkout');
 
 Route::get('/order/{tenant}/{table}/{sale}/payment', [CustomerOrderController::class, 'payment'])

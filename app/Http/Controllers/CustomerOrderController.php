@@ -18,6 +18,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\Rule;
 
 class CustomerOrderController extends Controller
 {
@@ -54,11 +55,7 @@ class CustomerOrderController extends Controller
         // Check individual payment method settings from TenantSetting
         $tenantSetting = TenantSetting::where('tenant_id', $tenant->id)->first();
 
-        // QR Meja settings (for customer scan)
-        $paywuzService = new PaywuzService($tenant->id);
-        $isQrisActive = $paywuzService->isConfigured() && $paywuzService->isEnabled() && ($tenantSetting?->table_qr_qris_auto ?? false);
-        $isVaActive = $paywuzService->isConfigured() && ($tenantSetting?->table_qr_va ?? false);
-        $isCounterActive = $tenantSetting?->table_qr_pay_at_counter ?? false;
+        $active = $this->activePaymentMethods($tenant, $tenantSetting);
 
         // Label promo di menu: harga setelah promo per produk (promo otomatis saja) dan promo transaksi yang sedang berlaku.
         // shortcut: dinilai saat menu dibuka; checkout menghitung ulang, jadi happy hour yang berakhir saat pelanggan memilih akan berbeda di halaman bayar.
@@ -78,10 +75,26 @@ class CustomerOrderController extends Controller
             'products' => $products,
             'completedSale' => null, // Don't show completed sale banner on order page
             'pendingSale' => $pendingSale,
-            'isQrisActive' => $isQrisActive,
-            'isVaActive' => $isVaActive,
-            'isCounterActive' => $isCounterActive,
+            'isQrisActive' => $active['qris'],
+            'isVaActive' => $active['transfer'],
+            'isCounterActive' => $active['counter'],
         ]);
+    }
+
+    /**
+     * Metode bayar yang boleh dipilih pelanggan, sesuai pengaturan toko. Dipakai halaman pesan dan checkout agar tidak bisa berbeda.
+     *
+     * @return array{qris: bool, transfer: bool, counter: bool}
+     */
+    protected function activePaymentMethods(Tenant $tenant, ?TenantSetting $tenantSetting): array
+    {
+        $paywuz = new PaywuzService($tenant->id);
+
+        return [
+            'qris' => $paywuz->isConfigured() && $paywuz->isEnabled() && (bool) ($tenantSetting?->table_qr_qris_auto ?? false),
+            'transfer' => $paywuz->isConfigured() && (bool) ($tenantSetting?->table_qr_va ?? false),
+            'counter' => (bool) ($tenantSetting?->table_qr_pay_at_counter ?? false),
+        ];
     }
 
     public function checkout(Request $request, string $tenantSlug, Table $table)
@@ -104,23 +117,25 @@ class CustomerOrderController extends Controller
 
         $request->merge(['items' => is_array($items) ? $items : []]);
 
+        $tenantSetting = TenantSetting::where('tenant_id', $tenant->id)->first();
+
         $validated = $request->validate([
             'items' => 'required|array|min:1',
             'items.*.product_id' => 'required|integer',
             'items.*.quantity' => 'required|integer|min:1|max:999',
             'items.*.modifiers' => 'nullable|array',
             'items.*.modifiers.*' => 'integer',
-            'payment_method' => 'required|in:qris,transfer,counter',
+            'payment_method' => ['required', Rule::in(array_keys(array_filter($this->activePaymentMethods($tenant, $tenantSetting))))],
             'customer_name' => 'required|string|max:255',
             'customer_phone' => 'nullable|string|max:20',
             'customer_email' => 'nullable|email|max:255',
         ], [
             'items.required' => 'Pilih setidaknya satu produk untuk dipesan.',
             'items.*.quantity.min' => 'Jumlah pesanan tidak valid.',
+            'payment_method.in' => 'Metode pembayaran ini tidak tersedia di toko ini.',
         ]);
 
         $items = $validated['items'];
-        $tenantSetting = TenantSetting::where('tenant_id', $tenant->id)->first();
         $paymentMethod = $validated['payment_method'];
         $paywuz = new PaywuzService($tenant->id);
 
@@ -215,11 +230,6 @@ class CustomerOrderController extends Controller
             $sale = $this->createSale($tenant, $table, $attributes, $saleItems, $pricing);
 
             return $this->redirectToPayment($tenant, $table, $sale);
-        }
-
-        // QRIS hanya kalau diaktifkan di Pengaturan (sama dengan tombol yang ditampilkan di halaman pesan)
-        if ($paywuz->isConfigured() && (! $paywuz->isEnabled() || ! ($tenantSetting?->table_qr_qris_auto ?? false))) {
-            return redirect()->back()->with('error', 'Pembayaran QRIS sedang tidak tersedia. Silakan pilih metode lain.');
         }
 
         // QRIS via Paywuz: pelanggan membayar tagihan plus biaya gateway jika toko tidak menanggungnya.

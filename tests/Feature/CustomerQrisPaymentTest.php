@@ -135,7 +135,7 @@ it('refuses QRIS at checkout when the tenant switched it off, even with a key co
             'items' => json_encode([['product_id' => $product->id, 'quantity' => 1, 'modifiers' => []]]),
             'payment_method' => 'qris',
             'customer_name' => 'Budi',
-        ])->assertRedirect()->assertSessionHas('error');
+        ])->assertRedirect()->assertSessionHasErrors('payment_method');
 
     Http::assertNothingSent();
     expect(Sale::count())->toBe(0);
