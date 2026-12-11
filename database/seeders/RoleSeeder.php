@@ -20,19 +20,17 @@ class RoleSeeder extends Seeder
 
         // Create owner role (tenant owner)
         $owner = Role::firstOrCreate(['name' => 'owner']);
-        $owner->syncPermissions(Permission::all());
+        // Owner toko tidak mengelola peran: peran berlaku global untuk semua tenant
+        $owner->syncPermissions(Permission::where('name', 'not like', '%:Role')->get());
 
         // Create panel_user role
         $panelUser = Role::firstOrCreate(['name' => 'panel_user']);
 
-        // Assign super_admin to all users
-        $users = User::all();
-        foreach ($users as $user) {
-            if (! $user->hasRole('super_admin')) {
-                $user->assignRole('super_admin');
-            }
+        // Hanya saat pemasangan awal: kalau belum ada super_admin, user pertama jadi pemilik aplikasi
+        if (! User::role('super_admin')->exists()) {
+            User::query()->orderBy('id')->first()?->assignRole('super_admin');
         }
 
-        $this->command->info('Shield roles created and super_admin assigned to all users.');
+        $this->command->info('Shield roles created.');
     }
 }

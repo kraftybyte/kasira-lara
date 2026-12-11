@@ -25,6 +25,12 @@ it('lets only super admins manage roles', function () {
         ->and(RoleResource::canEdit(Role::findByName('cashier')))->toBeFalse()
         ->and(RoleResource::canDelete(Role::findByName('cashier')))->toBeFalse();
 
+    // Izin Shield *:Role pun tidak cukup: peran berlaku global untuk semua tenant
+    Role::findByName('owner')->givePermissionTo(Permission::create(['name' => 'Update:Role']));
+    $this->actingAs($owner->fresh());
+
+    expect(RoleResource::canEdit(Role::findByName('cashier')))->toBeFalse();
+
     $admin = User::factory()->create();
     $admin->assignRole('super_admin');
     $this->actingAs($admin);

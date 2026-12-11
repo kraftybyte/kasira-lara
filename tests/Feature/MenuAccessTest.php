@@ -52,17 +52,13 @@ it('opens each menu once the role is granted its Shield permission', function (s
     [Subscription::class, 'View:Subscription'],
     [TenantSettings::class, 'View:TenantSettings'],
     [PromotionResource::class, 'ViewAny:Promotion'],
-    [RoleResource::class, 'ViewAny:Role'],
 ]);
 
-it('never shows the super_admin role to a non super_admin who manages roles', function () {
+it('keeps role management to the application owner even when a role holds the Shield permission', function () {
     [$role, $user] = stafUser();
-    $superAdmin = Role::firstOrCreate(['name' => 'super_admin']);
     $role->givePermissionTo(Permission::firstOrCreate(['name' => 'ViewAny:Role']), Permission::firstOrCreate(['name' => 'Update:Role']));
     test()->actingAs($user->fresh());
 
-    expect(RoleResource::getEloquentQuery()->pluck('name')->all())->toContain('staf')->not->toContain('super_admin')
-        ->and(RoleResource::canEdit($role))->toBeTrue()
-        ->and(RoleResource::canEdit($superAdmin))->toBeFalse()
-        ->and(RoleResource::canView($superAdmin))->toBeFalse();
+    expect(RoleResource::canViewAny())->toBeFalse()
+        ->and(RoleResource::canEdit($role))->toBeFalse();
 });
