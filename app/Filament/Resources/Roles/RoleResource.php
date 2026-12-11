@@ -83,51 +83,40 @@ class RoleResource extends Resource
         return 'Pengaturan';
     }
 
-    // Role berlaku global untuk semua tenant: super_admin selalu boleh; peran lain lewat izin Shield (ViewAny:Role dst.)
-    // dan tidak pernah melihat atau mengubah peran super_admin.
-    protected static function allowed(string $permission, mixed $record = null): bool
+    // Role berlaku global untuk semua tenant, jadi hanya pemilik aplikasi (super_admin) yang mengelolanya; izin Shield *:Role tidak dipakai.
+    protected static function allowed(): bool
     {
-        $user = auth()->user();
-
-        if (! $user) {
-            return false;
-        }
-
-        if ($user->hasRole('super_admin')) {
-            return true;
-        }
-
-        return $record?->name !== 'super_admin' && $user->can($permission);
+        return (bool) auth()->user()?->hasRole('super_admin');
     }
 
     public static function canViewAny(): bool
     {
-        return static::allowed('ViewAny:Role');
+        return static::allowed();
     }
 
     public static function canCreate(): bool
     {
-        return static::allowed('Create:Role');
+        return static::allowed();
     }
 
     public static function canEdit($record): bool
     {
-        return static::allowed('Update:Role', $record);
+        return static::allowed();
     }
 
     public static function canView($record): bool
     {
-        return static::allowed('View:Role', $record);
+        return static::allowed();
     }
 
     public static function canDelete($record): bool
     {
-        return static::allowed('Delete:Role', $record);
+        return static::allowed();
     }
 
     public static function canDeleteAny(): bool
     {
-        return static::allowed('DeleteAny:Role');
+        return static::allowed();
     }
 
     /**
@@ -136,8 +125,7 @@ class RoleResource extends Resource
     #[Override]
     public static function getEloquentQuery(): Builder
     {
-        return parent::getEloquentQuery()->withoutGlobalScopes()
-            ->when(! auth()->user()?->hasRole('super_admin'), fn (Builder $query) => $query->where('name', '!=', 'super_admin'));
+        return parent::getEloquentQuery()->withoutGlobalScopes();
     }
 
     #[Override]
