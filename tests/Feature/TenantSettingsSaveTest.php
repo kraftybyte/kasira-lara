@@ -94,3 +94,19 @@ test('saving the settings keeps an already uploaded logo and QR image', function
     expect($setting->logoPath())->toBe('receipt-logos/lama.png')
         ->and(AppSetting::filePath($setting->bank_qr_image))->toBe('receipt-logos/qr.png');
 });
+
+test('an SVG is refused as the receipt logo because it can carry script', function () {
+    Role::firstOrCreate(['name' => 'owner']);
+    Storage::fake('public');
+    $tenant = Tenant::factory()->create(['slug' => 'warung-svg']);
+    $owner = User::factory()->create();
+    $owner->assignRole('owner');
+    $owner->tenants()->attach($tenant->id, ['status' => 'active']);
+    $this->actingAs($owner);
+    Filament::setTenant($tenant);
+
+    Livewire::test(TenantSettings::class)
+        ->fillForm(['logo' => [UploadedFile::fake()->createWithContent('logo.svg', '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>')]])
+        ->call('save')
+        ->assertHasFormErrors(['logo']);
+});

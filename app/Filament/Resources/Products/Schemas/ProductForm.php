@@ -65,7 +65,7 @@ class ProductForm
 
                 FileUpload::make('image')
                     ->label('Product Image')
-                    ->image()
+                    ->acceptedFileTypes(['image/png', 'image/jpeg', 'image/webp'])
                     ->disk('public')
                     ->directory('products')
                     ->imageEditor()
