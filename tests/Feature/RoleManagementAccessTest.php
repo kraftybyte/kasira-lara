@@ -1,8 +1,13 @@
 <?php
 
 use App\Filament\Resources\Roles\RoleResource;
-use App\Filament\Resources\UserResource\UserResource;
+use App\Filament\Resources\UserResource\Pages\ManageUsers;
+use App\Models\Tenant;
 use App\Models\User;
+use Filament\Actions\Testing\TestAction;
+use Filament\Facades\Filament;
+use Livewire\Livewire;
+use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 
 beforeEach(function () {
@@ -28,15 +33,42 @@ it('lets only super admins manage roles', function () {
 });
 
 it('does not let an owner hand out the owner or super admin role', function () {
+    $tenantMine = Tenant::factory()->create(['plan' => 'pro']);
+    $tenantOther = Tenant::factory()->create();
+    foreach (['ViewAny:User', 'Create:User'] as $permission) {
+        Permission::create(['name' => $permission])->assignRole('owner', 'super_admin');
+    }
     $owner = User::factory()->create();
     $owner->assignRole('owner');
-    $this->actingAs($owner);
+    $owner->tenants()->attach($tenantMine->id, ['status' => 'active']);
+    $this->actingAs($owner->fresh());
+    Filament::setTenant($tenantMine);
 
-    expect(array_values(UserResource::assignableRoles()))->toBe(['cashier', 'kitchen']);
+    // Id dikirim langsung, seperti request yang diubah di browser: daftar pilihan di UI tidak melindungi
+    $data = [
+        'name' => 'Baru',
+        'email' => 'baru@example.com',
+        'password' => 'rahasia123',
+        'password_confirmation' => 'rahasia123',
+        'roles' => [Role::findByName('super_admin')->id],
+        'tenants' => [$tenantOther->id],
+    ];
+
+    Livewire::test(ManageUsers::class)
+        ->callAction(TestAction::make('create')->table(), $data)
+        ->assertHasActionErrors(['roles.0', 'tenants.0']);
+
+    expect(User::where('email', 'baru@example.com')->exists())->toBeFalse();
 
     $admin = User::factory()->create();
     $admin->assignRole('super_admin');
-    $this->actingAs($admin);
+    $this->actingAs($admin->fresh());
 
-    expect(UserResource::assignableRoles())->toHaveCount(4);
+    Livewire::test(ManageUsers::class)
+        ->callAction(TestAction::make('create')->table(), $data)
+        ->assertHasNoActionErrors();
+
+    $created = User::where('email', 'baru@example.com')->firstOrFail();
+    expect($created->hasRole('super_admin'))->toBeTrue()
+        ->and($created->tenants()->pluck('tenants.id')->all())->toBe([$tenantOther->id]);
 });
