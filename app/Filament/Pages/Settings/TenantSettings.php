@@ -162,7 +162,7 @@ class TenantSettings extends Page implements HasForms
                                         Group::make([
                                             FileUpload::make('logo')
                                                 ->label('')
-                                                ->image()
+                                                ->acceptedFileTypes(['image/png', 'image/jpeg', 'image/webp'])
                                                 ->imagePreviewHeight(100)
                                                 ->directory('receipt-logos')
                                                 ->model($this->settings),
@@ -329,7 +329,7 @@ class TenantSettings extends Page implements HasForms
                                         Group::make([
                                             FileUpload::make('bank_qr_image')
                                                 ->label('')
-                                                ->image()
+                                                ->acceptedFileTypes(['image/png', 'image/jpeg', 'image/webp'])
                                                 ->imagePreviewHeight(150)
                                                 ->directory('bank-qr-codes')
                                                 ->model($this->settings),

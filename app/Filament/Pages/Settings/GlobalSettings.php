@@ -90,7 +90,7 @@ class GlobalSettings extends Page implements HasForms
                     ->schema([
                         FileUpload::make('app_logo')
                             ->label('Upload Logo')
-                            ->image()
+                            ->acceptedFileTypes(['image/png', 'image/jpeg', 'image/webp'])
                             ->imagePreviewHeight(80)
                             ->disk('public')
                             ->directory('app-logos'),
@@ -101,7 +101,7 @@ class GlobalSettings extends Page implements HasForms
                     ->schema([
                         FileUpload::make('app_favicon')
                             ->label('Upload Favicon')
-                            ->image()
+                            ->acceptedFileTypes(['image/png', 'image/x-icon', 'image/vnd.microsoft.icon'])
                             ->imagePreviewHeight(40)
                             ->disk('public')
                             ->directory('app-favicons'),
