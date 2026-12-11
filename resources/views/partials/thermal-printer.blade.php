@@ -4,13 +4,13 @@
     window.KasiraPrinter = {
         usb: null, usbOut: null, ble: null, bleChar: null, name: null,
         usbFilters: [{ classCode: 7 }, { vendorId: 0x04b8 }, { vendorId: 0x0483 }, { vendorId: 0x0416 }, { vendorId: 0x1fc9 }, { vendorId: 0x28e9 }, { vendorId: 0x0dd4 }, { vendorId: 0x1504 }, { vendorId: 0x0fe6 }, { vendorId: 0x6868 }],
-        bleServices: ['000018f0-0000-1000-8000-00805f9b34fb', '0000ff00-0000-1000-8000-00805f9b34fb', '49535343-fe7d-4ae5-8fa9-9fafd205e455', 'e7810a71-73ae-499d-8c15-faa9aef0c3f2'],
+        bleServices: ['000018f0-0000-1000-8000-00805f9b34fb', '0000ff00-0000-1000-8000-00805f9b34fb', '49535343-fe7d-4ae5-8fa9-9fafd205e455', 'e7810a71-73ae-499d-8c15-faa9aef0c3f2', '0000fff0-0000-1000-8000-00805f9b34fb', '0000ffe0-0000-1000-8000-00805f9b34fb', '0000ae30-0000-1000-8000-00805f9b34fb'],
         width() { return Number(localStorage.getItem('kasira.printer.width') || 32); },
         setWidth(w) { localStorage.setItem('kasira.printer.width', String(w)); },
         connected() { return !!(this.usbOut || this.bleChar); },
         async autoConnect() {
             try { if (navigator.usb) { for (const d of await navigator.usb.getDevices()) { if (await this.openUsb(d)) return true; } } } catch (e) {}
-            try { if (navigator.bluetooth && navigator.bluetooth.getDevices) { for (const d of await navigator.bluetooth.getDevices()) { if (await this.openBle(d)) return true; } } } catch (e) {}
+            try { if (navigator.bluetooth && navigator.bluetooth.getDevices) { for (const d of await navigator.bluetooth.getDevices()) { try { if (await this.openBle(d)) return true; } catch (e) {} } } } catch (e) {}
             return false;
         },
         async pairUsb() {
@@ -34,21 +34,27 @@
             return false;
         },
         async pairBle() {
-            if (!navigator.bluetooth) throw new Error('Browser ini tidak mendukung Web Bluetooth. Pakai Chrome atau Edge.');
-            return this.openBle(await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: this.bleServices }));
+            if (!navigator.bluetooth) throw new Error('Browser ini tidak mendukung Web Bluetooth. Pakai Chrome atau Edge di Android atau laptop; iPhone/iPad tidak bisa.');
+            let d;
+            try { d = await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: this.bleServices }); }
+            catch (e) { throw new Error(e.name === 'NotFoundError' ? 'Tidak ada printer dipilih. Nyalakan printer, aktifkan Bluetooth, lalu pilih printernya di daftar.' : e.message); }
+            return this.openBle(d);
         },
+        // Gagal = lempar error berbahasa manusia supaya menu printer bisa menampilkannya; autoConnect menelannya sendiri.
         async openBle(d) {
-            try {
-                const server = await d.gatt.connect();
-                for (const s of await server.getPrimaryServices()) {
-                    const c = (await s.getCharacteristics()).find(c => c.properties.writeWithoutResponse || c.properties.write);
-                    if (!c) continue;
-                    this.ble = d; this.bleChar = c; this.name = d.name || 'Printer Bluetooth';
-                    d.addEventListener('gattserverdisconnected', () => this.reset());
-                    this.notify(); return true;
-                }
-            } catch (e) { console.warn('printer ble', e); }
-            return false;
+            const label = d.name || 'Printer Bluetooth';
+            let server, services = [];
+            try { server = await d.gatt.connect(); } catch (e) { throw new Error('Gagal tersambung ke ' + label + ': ' + e.message); }
+            try { services = await server.getPrimaryServices(); } catch (e) {}
+            for (const s of services) {
+                const c = (await s.getCharacteristics()).find(c => c.properties.writeWithoutResponse || c.properties.write);
+                if (!c) continue;
+                this.ble = d; this.bleChar = c; this.name = label;
+                d.addEventListener('gattserverdisconnected', () => this.reset());
+                this.notify(); return true;
+            }
+            try { d.gatt.disconnect(); } catch (e) {}
+            throw new Error(label + ' terdeteksi, tapi tidak punya layanan cetak BLE yang dikenal. Printer Bluetooth klasik (SPP) memang tidak bisa dari browser: pakai USB, atau cetak lewat dialog browser.');
         },
         disconnect() {
             try { this.usb && this.usb.close(); } catch (e) {}
@@ -78,8 +84,9 @@
             const data = this.bytes(lines, opts || {});
             if (this.usbOut) { await this.usb.transferOut(this.usbOut, data); return true; }
             if (this.bleChar) {
-                for (let i = 0; i < data.length; i += 100) {
-                    const chunk = data.slice(i, i + 100);
+                // 20 byte per paket = batas MTU BLE bawaan; paket lebih besar ditolak atau terpotong di banyak printer murah
+                for (let i = 0; i < data.length; i += 20) {
+                    const chunk = data.slice(i, i + 20);
                     this.bleChar.properties.writeWithoutResponse ? await this.bleChar.writeValueWithoutResponse(chunk) : await this.bleChar.writeValue(chunk);
                 }
                 return true;
