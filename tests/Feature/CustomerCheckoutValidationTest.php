@@ -90,3 +90,24 @@ it('keeps the customer name on the order and shows it in the kitchen', function 
 
     Livewire::test(Kitchen::class)->assertSee('Budi');
 });
+
+it('rejects a payment method the store has switched off', function () {
+    [$tenant, $table, $product] = checkoutFixture();
+    TenantSetting::where('tenant_id', $tenant->id)->update(['table_qr_pay_at_counter' => false]);
+
+    checkoutPost($tenant, $table, [['product_id' => $product->id, 'quantity' => 1]])
+        ->assertRedirect('/order')
+        ->assertSessionHasErrors('payment_method');
+
+    expect(Sale::count())->toBe(0);
+});
+
+it('throttles checkout attempts from one address', function () {
+    [$tenant, $table] = checkoutFixture();
+
+    foreach (range(1, 30) as $attempt) {
+        checkoutPost($tenant, $table, [])->assertRedirect('/order');
+    }
+
+    checkoutPost($tenant, $table, [])->assertStatus(429);
+});
