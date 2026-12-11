@@ -7,6 +7,7 @@ use App\Models\SaleItem;
 use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Spatie\Permission\Models\Role;
 
 uses(RefreshDatabase::class);
 
@@ -211,7 +212,7 @@ it('rejects report exports over 92 days', function () {
 });
 
 it('exports each report as a PDF with the store header and totals', function () {
-    \Spatie\Permission\Models\Role::firstOrCreate(['name' => 'owner']);
+    Role::firstOrCreate(['name' => 'owner']);
     $tenant = Tenant::factory()->create(['slug' => 'kasira-pdf', 'name' => 'Warung PDF']);
     $user = User::factory()->create();
     $user->assignRole('owner');
@@ -224,4 +225,21 @@ it('exports each report as a PDF with the store header and totals', function () 
         expect($response->getContent())->toStartWith('%PDF')
             ->and(strlen($response->getContent()))->toBeGreaterThan(2000);
     }
+});
+
+it('exports only completed sales in the sales CSV with their totals', function () {
+    Role::firstOrCreate(['name' => 'owner']);
+    $tenant = Tenant::factory()->create();
+    $owner = User::factory()->create();
+    $owner->assignRole('owner');
+    $owner->tenants()->attach($tenant->id, ['status' => 'active']);
+    Sale::create(['tenant_id' => $tenant->id, 'invoice_number' => 'INV-CSV-OK', 'status' => 'completed', 'payment_method' => 'cash', 'subtotal' => 25000, 'grand_total' => 25000]);
+    Sale::create(['tenant_id' => $tenant->id, 'invoice_number' => 'INV-CSV-BATAL', 'status' => 'cancelled', 'payment_method' => 'cash', 'subtotal' => 9000, 'grand_total' => 9000]);
+
+    $content = $this->actingAs($owner)
+        ->get(route('reports.sales.csv', ['tenant' => $tenant->slug, 'startDate' => now()->toDateString(), 'endDate' => now()->toDateString()]))
+        ->assertOk()
+        ->getContent();
+
+    expect($content)->toContain('INV-CSV-OK')->toContain('25.000')->not->toContain('INV-CSV-BATAL');
 });
