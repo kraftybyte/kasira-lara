@@ -27,3 +27,8 @@ yarn-error.log
 # Hanya front controller yang boleh ada di public/
 public/*.php
 !public/index.php
+
+# Sampah lokal dan arsip deploy (deploy.zip lama pernah membawa database SQLite berisi akun)
+.DS_Store
+*.zip
+*.sqlite
