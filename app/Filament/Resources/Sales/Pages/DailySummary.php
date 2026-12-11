@@ -77,7 +77,7 @@ class DailySummary extends ListRecords
             $totalSales += $sale->grand_total;
 
             match ($sale->payment_method) {
-                'cash' => $cashTotal += $sale->paid_amount,
+                'cash' => $cashTotal += $sale->grand_total,
                 'qris' => $qrisTotal += $sale->grand_total,
                 'va' => $vaTotal += $sale->grand_total,
                 'transfer' => $otherTotal += $sale->grand_total,
