@@ -29,3 +29,23 @@ it('totals every matching sale, not only the first page', function () {
         ->and($page->sales->total())->toBe(120)
         ->and($page->sales->count())->toBe(100);
 });
+
+it('leaves cancelled and unpaid sales out of the totals unless that status is chosen', function () {
+    Role::create(['name' => 'owner']);
+    $tenant = Tenant::factory()->create();
+    $owner = User::factory()->create();
+    $owner->assignRole('owner');
+    $owner->tenants()->attach($tenant->id, ['status' => 'active']);
+    $this->actingAs($owner);
+    Filament::setTenant($tenant);
+    Sale::create(['tenant_id' => $tenant->id, 'invoice_number' => 'INV-OK', 'status' => 'completed', 'payment_method' => 'cash', 'subtotal' => 1000, 'grand_total' => 1000]);
+    Sale::create(['tenant_id' => $tenant->id, 'invoice_number' => 'INV-BATAL', 'status' => 'cancelled', 'payment_method' => 'cash', 'subtotal' => 5000, 'grand_total' => 5000]);
+    Sale::create(['tenant_id' => $tenant->id, 'invoice_number' => 'INV-OPEN', 'status' => 'open', 'subtotal' => 7000, 'grand_total' => 7000]);
+
+    $page = Livewire::test(SalesReport::class)->assertOk();
+
+    expect($page->instance()->totalRevenue)->toBe(1000.0)
+        ->and($page->instance()->totalSales)->toBe(1);
+
+    expect($page->set('statusFilter', 'cancelled')->instance()->totalRevenue)->toBe(5000.0);
+});

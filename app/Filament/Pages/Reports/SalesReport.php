@@ -111,9 +111,8 @@ class SalesReport extends Page
 
         // Note: Do NOT filter by closed_at - show ALL sales for historical report
 
-        if ($this->statusFilter) {
-            $query->where('status', $this->statusFilter);
-        }
+        // Tanpa filter: hanya yang selesai, sama dengan ekspor; yang batal/belum bayar bukan omzet
+        $query->where('status', $this->statusFilter ?: 'completed');
 
         if ($this->paymentMethodFilter) {
             $query->where('payment_method', $this->paymentMethodFilter);
