@@ -455,3 +455,79 @@ it('keeps a typed buyer name on a sale without table or customer account and pri
         ->and($sale->customer_id)->toBeNull()
         ->and(implode("\n", ReceiptText::kitchenLines($sale, 32)))->toContain('Pelanggan')->toContain('Budi');
 });
+
+/**
+ * @return array{0: Sale, 1: Table, 2: Product}
+ */
+function openTableBill(Tenant $tenant, string $invoice = 'INV-BILL-2'): array
+{
+    $nasi = posProduct($tenant, 'Nasi Goreng', 20000);
+    $table = Table::create(['tenant_id' => $tenant->id, 'name' => 'Meja 5', 'slug' => 'meja-5-'.$invoice, 'status' => 'active', 'is_active' => true]);
+    $bill = Sale::create(['tenant_id' => $tenant->id, 'table_id' => $table->id, 'invoice_number' => $invoice, 'status' => 'open', 'source' => 'pos', 'subtotal' => 20000, 'grand_total' => 20000]);
+    openBillItem($bill, $nasi);
+
+    return [$bill, $table, $nasi];
+}
+
+it('refuses to pay a table bill that another cashier already paid', function () {
+    [$tenant] = posOwner();
+    [$bill, $table, $nasi] = openTableBill($tenant);
+
+    $first = Livewire::test(POS::class)->call('selectTable', $table->id)->assertSet('currentBillId', $bill->id);
+    $second = Livewire::test(POS::class)->call('selectTable', $table->id)->assertSet('currentBillId', $bill->id);
+
+    $first->set('paymentMethod', 'cash')->set('paidAmount', 20000)->call('processPayment');
+    $second->set('paymentMethod', 'cash')->set('paidAmount', 20000)->call('processPayment')->assertNotified('Transaksi gagal');
+
+    expect(Payment::where('sale_id', $bill->id)->count())->toBe(1)
+        ->and($nasi->fresh()->stock)->toBe(9.0)
+        ->and(Sale::where('tenant_id', $tenant->id)->count())->toBe(1);
+});
+
+it('does not put an already paid table order back into the cart', function () {
+    [$tenant] = posOwner();
+    [$bill, $table] = openTableBill($tenant);
+    $bill->update(['status' => 'completed', 'payment_status' => 'paid']);
+
+    Livewire::test(POS::class)
+        ->call('selectTable', $table->id)
+        ->assertSet('currentBillId', null)
+        ->assertSet('cart', [])
+        ->assertNotified('Pesanan sudah dibayar');
+});
+
+it('pays an open table bill by QRIS in place instead of creating a second sale', function () {
+    [$tenant] = posOwner();
+    [$bill, $table, $nasi] = openTableBill($tenant);
+
+    $page = Livewire::test(POS::class)->call('selectTable', $table->id)->set('paymentMethod', 'qris')->call('generateQrisPayment');
+
+    expect(Sale::where('tenant_id', $tenant->id)->count())->toBe(1)
+        ->and($bill->fresh())->status->toBe('pending')->payment_method->toBe('qris');
+
+    $page->call('cancelQrisPayment');
+
+    expect($bill->fresh())->status->toBe('open')->payment_method->toBeNull()->paywuz_transaction_id->toBeNull()
+        ->and($bill->items()->count())->toBe(1);
+
+    $page->set('paymentMethod', 'qris')->call('generateQrisPayment')->call('confirmDemoQrisPayment');
+
+    expect(Sale::where('tenant_id', $tenant->id)->count())->toBe(1)
+        ->and($bill->fresh())->status->toBe('completed')->payment_status->toBe('paid')->table_id->toBe($table->id)
+        ->and(Payment::where('sale_id', $bill->id)->count())->toBe(1)
+        ->and($nasi->fresh()->stock)->toBe(9.0);
+});
+
+it('does not confirm a real VA payment the gateway has not marked paid', function () {
+    [$tenant] = posOwner();
+    $kopi = posProduct($tenant, 'Kopi', 15000);
+
+    $page = Livewire::test(POS::class)->call('addToCart', $kopi)->set('paymentMethod', 'va')->call('generateVaPayment', 'bca');
+    $sale = Sale::where('payment_method', 'va')->firstOrFail();
+    $sale->update(['paywuz_transaction_id' => 'TRX-REAL', 'paywuz_status' => 'pending']);
+
+    $page->call('confirmVaPayment')->assertNotified('Pembayaran belum terkonfirmasi gateway');
+
+    expect($sale->fresh()->payment_status)->toBe('pending')
+        ->and($kopi->fresh()->stock)->toBe(10.0);
+});
