@@ -16,6 +16,7 @@
 </head>
 <body class="min-h-screen text-gray-100">
     {{ $slot }}
+    @include('partials.error-popup')
     @stack('scripts')
 </body>
 </html>
