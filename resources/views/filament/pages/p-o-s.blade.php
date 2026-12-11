@@ -214,13 +214,23 @@
                             <button type="button" wire:click="clearCart" wire:confirm="Yakin ingin menghapus semua item dari keranjang?" class="text-xs font-medium text-gray-500 transition-colors hover:text-gray-900 dark:hover:text-white">Hapus semua</button>
                         @endif
                     </div>
-                    {{-- Meja / bawa pulang: selalu terlihat di atas keranjang --}}
+                    {{-- Meja / bawa pulang: selalu terlihat di atas keranjang. Tanpa meja, cukup ketik nama pembeli di sebelahnya --}}
                     <div class="flex items-center gap-2 border-b border-gray-100 px-4 py-2 dark:border-gray-700">
                         <x-heroicon-o-archive-box class="h-4 w-4 shrink-0 text-gray-400" />
                         @if($this->activeTableId)
                             <span class="text-sm font-medium text-gray-900 dark:text-white">{{ $this->selectedTable?->name ?? 'Meja aktif' }}</span>
                         @else
-                            <select wire:model.live="tableId" class="block w-full cursor-pointer rounded-lg border-gray-200 bg-white px-3 py-1.5 text-sm text-gray-900 dark:border-gray-700 dark:bg-gray-800 dark:text-white">
+                            @if ((! $this->tableId || $this->tableId === 'takeaway') && ! $customerId)
+                                <input
+                                    type="text"
+                                    wire:model.live.blur="customerName"
+                                    maxlength="100"
+                                    placeholder="Nama pembeli"
+                                    aria-label="Nama pembeli"
+                                    class="block min-w-0 flex-1 rounded-lg border-gray-200 bg-white px-3 py-1.5 text-sm text-gray-900 placeholder:text-gray-400 focus:border-red-500 focus:ring-1 focus:ring-red-500 dark:border-gray-700 dark:bg-gray-800 dark:text-white dark:placeholder:text-gray-500"
+                                >
+                            @endif
+                            <select wire:model.live="tableId" class="block min-w-0 flex-1 cursor-pointer rounded-lg border-gray-200 bg-white px-3 py-1.5 text-sm text-gray-900 dark:border-gray-700 dark:bg-gray-800 dark:text-white">
                                 <option value="">Pilih meja</option>
                                 @if(!$this->cartHasDurationProducts)
                                     <option value="takeaway">Bawa pulang</option>
@@ -478,18 +488,6 @@
 
                     {{-- CUSTOMER CONTENT --}}
                     <div class="space-y-2.5 p-3" x-show="expanded" x-cloak>
-
-                        {{-- NAMA PEMBELI TANPA AKUN: cukup diketik, tanpa daftar pelanggan --}}
-                        @unless ($customerId)
-                            <input
-                                type="text"
-                                wire:model.live.blur="customerName"
-                                maxlength="100"
-                                placeholder="Nama pembeli (opsional), mis. Budi"
-                                aria-label="Nama pembeli"
-                                class="block w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-900 outline-none transition placeholder:text-gray-400 focus:border-red-500 focus:ring-1 focus:ring-red-500 dark:border-gray-700 dark:bg-gray-800 dark:text-white dark:placeholder:text-gray-500"
-                            >
-                        @endunless
 
 
                         {{-- =================================================
