@@ -4,6 +4,7 @@ use App\Filament\Pages\Kitchen;
 use App\Models\Sale;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Services\KitchenBoard;
 use Filament\Facades\Filament;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
@@ -120,4 +121,13 @@ it('shows a QRIS order on the board only once it is paid', function () {
 
     $sale->update(['payment_status' => 'paid']);
     Livewire::test(Kitchen::class)->assertSee('INV-QR');
+});
+
+it('does not keep scanning orders older than a day that were never closed', function () {
+    $tenant = Tenant::factory()->create();
+    $old = Sale::create(['tenant_id' => $tenant->id, 'invoice_number' => 'INV-OLD', 'status' => 'completed', 'payment_method' => 'cash', 'grand_total' => 1000]);
+    DB::table('sales')->where('id', $old->id)->update(['created_at' => now()->subDays(2)]);
+    Sale::create(['tenant_id' => $tenant->id, 'invoice_number' => 'INV-NEW', 'status' => 'completed', 'payment_method' => 'cash', 'grand_total' => 1000]);
+
+    expect(KitchenBoard::pending($tenant->id)->pluck('invoice_number')->all())->toBe(['INV-NEW']);
 });
