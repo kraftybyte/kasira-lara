@@ -3,11 +3,13 @@
 use App\Filament\Pages\POS;
 use App\Models\Category;
 use App\Models\Customer;
+use App\Models\Ingredient;
 use App\Models\Payment;
 use App\Models\Product;
 use App\Models\ProductModifier;
 use App\Models\Sale;
 use App\Models\SaleItem;
+use App\Models\SaleItemModifier;
 use App\Models\Table;
 use App\Models\Tenant;
 use App\Models\TenantSetting;
@@ -530,4 +532,51 @@ it('does not confirm a real VA payment the gateway has not marked paid', functio
 
     expect($sale->fresh()->payment_status)->toBe('pending')
         ->and($kopi->fresh()->stock)->toBe(10.0);
+});
+
+it('refuses a cash payment below the total and stores nothing', function () {
+    [$tenant] = posOwner();
+    $kopi = posProduct($tenant, 'Kopi', 15000);
+
+    Livewire::test(POS::class)
+        ->call('addToCart', $kopi)
+        ->set('paymentMethod', 'cash')
+        ->set('paidAmount', 10000)
+        ->call('processPayment')
+        ->assertNotified('Pembayaran kurang');
+
+    expect(Sale::count())->toBe(0)
+        ->and($kopi->fresh()->stock)->toBe(10.0);
+});
+
+it('deducts ingredient stock on a sale and restores it on cancellation', function () {
+    [$tenant, $user] = posOwner();
+    $nasi = posProduct($tenant, 'Nasi Goreng', 20000);
+    $telur = Ingredient::create(['tenant_id' => $tenant->id, 'name' => 'Telur', 'unit' => 'pcs', 'stock' => 10, 'minimum_stock' => 1, 'cost_price' => 0, 'is_active' => true]);
+    $nasi->ingredients()->attach($telur->id, ['quantity' => 2]);
+
+    Livewire::test(POS::class)->call('addToCart', $nasi)->call('addToCart', $nasi)->set('paidAmount', 40000)->call('processPayment');
+
+    expect((float) $telur->fresh()->stock)->toBe(6.0)
+        ->and($nasi->fresh()->stock)->toBe(8.0);
+
+    app(SaleCancellationService::class)->cancel(Sale::firstOrFail(), $user->id, 'salah input');
+
+    expect((float) $telur->fresh()->stock)->toBe(10.0)
+        ->and($nasi->fresh()->stock)->toBe(10.0);
+});
+
+it('keeps receipt modifier rows when the modifier is deleted from the menu', function () {
+    [$tenant] = posOwner();
+    $kopi = posProduct($tenant, 'Kopi', 15000);
+    $susu = ProductModifier::create(['tenant_id' => $tenant->id, 'product_id' => $kopi->id, 'name' => 'Susu', 'price' => 3000, 'is_active' => true]);
+
+    Livewire::test(POS::class)
+        ->call('addToCartWithNotes', $kopi, null, [['id' => $susu->id, 'name' => 'Susu', 'price' => 3000]])
+        ->set('paidAmount', 18000)
+        ->call('processPayment');
+    $susu->delete();
+
+    expect(SaleItemModifier::count())->toBe(1)
+        ->and(SaleItemModifier::first())->product_modifier_id->toBeNull()->modifier_name->toBe('Susu');
 });
