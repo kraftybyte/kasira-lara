@@ -1406,7 +1406,7 @@ class POS extends Page
                     $table = null;
 
                     if ($isTableCheckout) {
-                        $existingBill = Sale::where('id', $this->currentBillId)->where('tenant_id', $tenantId)->first();
+                        $existingBill = $this->lockedOpenBill($tenantId);
                         if ($existingBill && $existingBill->table_id) {
                             $table = Table::where('id', $existingBill->table_id)->first();
                         }
@@ -2421,7 +2421,7 @@ class POS extends Page
         if ($paidOrders->isNotEmpty()) {
             $this->activeTableId = $tableId;
             $this->currentBillId = null;
-            $this->cart = $this->cartFromSales($paidOrders);
+            $this->cart = [];
 
             Notification::make()
                 ->title('Pesanan sudah dibayar')
@@ -2845,6 +2845,88 @@ class POS extends Page
         $this->resetVaState();
     }
 
+    /**
+     * Bill meja yang sedang dibuka, dikunci untuk ditulis. Menolak kalau kasir lain sudah membayar atau membatalkannya.
+     */
+    protected function lockedOpenBill(int $tenantId): Sale
+    {
+        $bill = Sale::where('id', $this->currentBillId)->where('tenant_id', $tenantId)->lockForUpdate()->first();
+
+        if (! $bill || $bill->payment_status === 'paid' || in_array($bill->status, ['completed', 'cancelled'], true)) {
+            throw new \Exception('Tagihan meja ini sudah dibayar atau dibatalkan. Muat ulang halaman.');
+        }
+
+        return $bill;
+    }
+
+    /**
+     * Sale pending untuk QRIS/VA. Bill meja yang sedang dibuka diubah di tempat (id dan kartu dapur tetap); selain itu sale baru.
+     *
+     * @param  array<string, mixed>  $pricing
+     */
+    protected function pendingGatewaySale(string $method, int $tenantId, array $pricing, float $subtotal, float $taxAmount, float $grandTotal): Sale
+    {
+        return DB::transaction(function () use ($method, $tenantId, $pricing, $subtotal, $taxAmount, $grandTotal): Sale {
+            $bill = $this->currentBillId !== null ? $this->lockedOpenBill($tenantId) : null;
+            $this->promotionEngine()->claim($pricing, $bill?->id);
+
+            $attributes = [
+                'customer_id' => $this->customerId ? Customer::where('tenant_id', $tenantId)->whereKey($this->customerId)->value('id') : $bill?->customer_id,
+                'customer_name' => $this->customerNameValue() ?? $bill?->customer_name,
+                'status' => 'pending',
+                'payment_method' => $method,
+                'subtotal' => $subtotal,
+                'discount' => $pricing['discount'],
+                'promotion_id' => $pricing['promotion_id'],
+                'voucher_code' => $pricing['voucher_code'],
+                'tax' => $taxAmount,
+                'grand_total' => $grandTotal,
+                'paid_amount' => 0,
+                'change_amount' => 0,
+                'payment_status' => 'pending',
+                'paywuz_fee' => $this->paywuzFee,
+                'paywuz_fee_by_merchant' => $this->paywuzFeeByMerchant,
+                'notes' => $this->paymentNotes ?: null,
+            ];
+
+            if ($bill) {
+                $bill->update($attributes);
+                SaleItem::where('sale_id', $bill->id)->delete();
+                $sale = $bill;
+            } else {
+                $sale = Sale::create($attributes + [
+                    'tenant_id' => $tenantId,
+                    'table_id' => $this->selectedTable?->id,
+                    'reservation_id' => $this->reservationId,
+                    'user_id' => Auth::id(),
+                    'invoice_number' => $this->generateInvoiceNumber($tenantId),
+                    'source' => 'pos',
+                ]);
+            }
+
+            foreach ($this->cart as $cartKey => $item) {
+                $this->storeCartLine($sale, $item, (float) ($pricing['lines'][$cartKey]['discount'] ?? 0));
+            }
+
+            return $sale;
+        });
+    }
+
+    /**
+     * Buang sale pending QRIS/VA yang batal: bill meja kembali jadi tagihan terbuka (item tetap), sale baru dihapus.
+     */
+    protected function discardPendingGatewaySale(Sale $sale): void
+    {
+        if ($this->currentBillId !== null && (int) $sale->id === (int) $this->currentBillId) {
+            $sale->update(['status' => 'open', 'payment_method' => null, 'payment_status' => 'pending', 'paywuz_transaction_id' => null, 'paywuz_qr_url' => null, 'paywuz_status' => null, 'paywuz_fee' => 0]);
+
+            return;
+        }
+
+        $sale->items()->delete();
+        $sale->delete();
+    }
+
     /*
     |--------------------------------------------------------------------------
     | QRIS PAYMENT METHODS
@@ -2869,6 +2951,16 @@ class POS extends Page
         if (empty($this->cart)) {
             Notification::make()
                 ->title('Keranjang kosong')
+                ->danger()
+                ->send();
+
+            return;
+        }
+
+        if ($this->isBulkCounterMode) {
+            // shortcut: pesanan bayar-di-kasir yang dilebur hanya tunai/EDC/transfer; QRIS/VA perlu melebur sale pending dulu
+            Notification::make()
+                ->title('Pesanan bayar di kasir hanya bisa dibayar tunai, EDC, atau transfer')
                 ->danger()
                 ->send();
 
@@ -2905,43 +2997,8 @@ class POS extends Page
             $taxAmount = (float) $this->taxAmount;
             $grandTotal = (float) $this->total;
 
-            // Selalu sale pending baru (yang lama dibersihkan tombol Batal); nomor invoice dan item dalam satu transaksi.
-            $sale = DB::transaction(function () use ($tenantId, $pricing, $subtotal, $taxAmount, $grandTotal): Sale {
-                $this->promotionEngine()->claim($pricing);
-                $invoiceNumber = $this->generateInvoiceNumber($tenantId);
+            $sale = $this->pendingGatewaySale('qris', $tenantId, $pricing, $subtotal, $taxAmount, $grandTotal);
 
-                $sale = Sale::create([
-                    'tenant_id' => $tenantId,
-                    'table_id' => $this->selectedTable?->id,
-                    'customer_id' => $this->customerId ? Customer::where('tenant_id', $tenantId)->whereKey($this->customerId)->value('id') : null,
-                    'customer_name' => $this->customerNameValue(),
-                    'reservation_id' => $this->reservationId,
-                    'user_id' => Auth::id(),
-                    'invoice_number' => $invoiceNumber,
-                    'status' => 'pending',
-                    'source' => 'pos',
-                    'payment_method' => 'qris',
-                    'subtotal' => $subtotal,
-                    'discount' => $pricing['discount'],
-                    'promotion_id' => $pricing['promotion_id'],
-                    'voucher_code' => $pricing['voucher_code'],
-                    'tax' => $taxAmount,
-                    'grand_total' => $grandTotal,
-                    'paid_amount' => 0,
-                    'change_amount' => 0,
-                    'payment_status' => 'pending',
-                    'paywuz_fee' => $this->paywuzFee,
-                    'paywuz_fee_by_merchant' => $this->paywuzFeeByMerchant,
-                    'notes' => $this->paymentNotes ?: null,
-                ]);
-
-                // Create sale items
-                foreach ($this->cart as $cartKey => $item) {
-                    $this->storeCartLine($sale, $item, (float) ($pricing['lines'][$cartKey]['discount'] ?? 0));
-                }
-
-                return $sale;
-            });
             $invoiceNumber = $sale->invoice_number;
 
             // Call Paywuz to create QR
@@ -3019,9 +3076,7 @@ class POS extends Page
                     ->danger()
                     ->send();
 
-                // Delete the created sale
-                $sale->items()->delete();
-                $sale->delete();
+                $this->discardPendingGatewaySale($sale);
             }
         } catch (Throwable $e) {
             Notification::make()
@@ -3175,8 +3230,7 @@ class POS extends Page
                 return;
             }
 
-            $this->currentQrisSale->items()->delete();
-            $this->currentQrisSale->delete();
+            $this->discardPendingGatewaySale($this->currentQrisSale);
         }
 
         $this->resetQrisState();
@@ -3303,6 +3357,16 @@ class POS extends Page
             return;
         }
 
+        if ($this->isBulkCounterMode) {
+            // shortcut: pesanan bayar-di-kasir yang dilebur hanya tunai/EDC/transfer; QRIS/VA perlu melebur sale pending dulu
+            Notification::make()
+                ->title('Pesanan bayar di kasir hanya bisa dibayar tunai, EDC, atau transfer')
+                ->danger()
+                ->send();
+
+            return;
+        }
+
         $tenant = Filament::getTenant();
 
         if (! $tenant) {
@@ -3337,41 +3401,8 @@ class POS extends Page
             $taxAmount = (float) $this->taxAmount;
             $grandTotal = (float) $this->total;
 
-            // Selalu sale pending baru (yang lama dibersihkan tombol Batal); nomor invoice dan item dalam satu transaksi.
-            $sale = DB::transaction(function () use ($tenantId, $pricing, $subtotal, $taxAmount, $grandTotal): Sale {
-                $this->promotionEngine()->claim($pricing);
-                $invoiceNumber = $this->generateInvoiceNumber($tenantId);
+            $sale = $this->pendingGatewaySale('va', $tenantId, $pricing, $subtotal, $taxAmount, $grandTotal);
 
-                $sale = Sale::create([
-                    'tenant_id' => $tenantId,
-                    'table_id' => $this->selectedTable?->id,
-                    'customer_id' => $this->customerId ? Customer::where('tenant_id', $tenantId)->whereKey($this->customerId)->value('id') : null,
-                    'customer_name' => $this->customerNameValue(),
-                    'reservation_id' => $this->reservationId,
-                    'user_id' => Auth::id(),
-                    'invoice_number' => $invoiceNumber,
-                    'status' => 'pending',
-                    'source' => 'pos',
-                    'payment_method' => 'va',
-                    'subtotal' => $subtotal,
-                    'discount' => $pricing['discount'],
-                    'promotion_id' => $pricing['promotion_id'],
-                    'voucher_code' => $pricing['voucher_code'],
-                    'tax' => $taxAmount,
-                    'grand_total' => $grandTotal,
-                    'paid_amount' => 0,
-                    'change_amount' => 0,
-                    'payment_status' => 'pending',
-                    'notes' => $this->paymentNotes ?: null,
-                ]);
-
-                // Create sale items
-                foreach ($this->cart as $cartKey => $item) {
-                    $this->storeCartLine($sale, $item, (float) ($pricing['lines'][$cartKey]['discount'] ?? 0));
-                }
-
-                return $sale;
-            });
             $invoiceNumber = $sale->invoice_number;
 
             // Call Paywuz to create VA
@@ -3547,8 +3578,17 @@ class POS extends Page
             return;
         }
 
+        // Hanya setelah gateway (webhook/inquiry) menyatakan lunas, atau mode demo; aksi ini bisa dipanggil dari browser
+        $fresh = $this->currentVaSale->fresh();
+        $isDemo = str_starts_with((string) $fresh?->paywuz_transaction_id, 'DEMO-');
+        if (! $fresh || (! $isDemo && $fresh->payment_status !== 'paid' && ! in_array($fresh->paywuz_status, ['success', 'paid', 'settlement'], true))) {
+            Notification::make()->title('Pembayaran belum terkonfirmasi gateway')->warning()->send();
+
+            return;
+        }
+
         try {
-            $sale = $this->currentVaSale;
+            $sale = $fresh;
 
             // Meja tetap terisi sampai ditutup lewat halaman Meja; markPaid mengurus status, Payment, dan stok.
             $sale->markPaid('va', $sale->paywuz_transaction_id, $this->paymentNotes ?: null);
@@ -3610,8 +3650,7 @@ class POS extends Page
                 return;
             }
 
-            $this->currentVaSale->items()->delete();
-            $this->currentVaSale->delete();
+            $this->discardPendingGatewaySale($this->currentVaSale);
         }
 
         $this->resetVaState();
