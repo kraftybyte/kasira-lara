@@ -128,7 +128,10 @@ class Promotion extends Model
     /**
      * Potongan untuk nominal tertentu: persen dibatasi max_discount, nominal tetap tidak melebihi dasar.
      */
-    public function discountOn(float $amount): float
+    /**
+     * Potongan untuk nominal ini; potongan tetap pada promo produk dihitung per unit ($units = jumlah di baris).
+     */
+    public function discountOn(float $amount, float $units = 1.0): float
     {
         if ($amount <= 0) {
             return 0.0;
@@ -136,7 +139,7 @@ class Promotion extends Model
 
         $discount = $this->type === 'percent'
             ? $amount * ((float) $this->value / 100)
-            : (float) $this->value;
+            : (float) $this->value * max(1.0, $units);
 
         if ($this->type === 'percent' && $this->max_discount !== null && (float) $this->max_discount > 0) {
             $discount = min($discount, (float) $this->max_discount);

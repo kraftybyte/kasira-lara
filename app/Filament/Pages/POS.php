@@ -210,14 +210,6 @@ class POS extends Page
 
     public function mount(): void
     {
-        // Debug: log all query parameters
-        \Log::info('POS mount', [
-            'bulk' => request()->query('bulk'),
-            'table' => request()->query('table'),
-            'sale_ids' => request()->query('sale_ids'),
-            'all' => request()->query(),
-        ]);
-
         // Check for bulk counter payment FIRST (before selectTable)
         $bulk = request()->query('bulk');
         if ($bulk === 'counter') {
@@ -1249,7 +1241,7 @@ class POS extends Page
         |--------------------------------------------------------------------------
         */
 
-        if ($grandTotal <= 0) {
+        if ($grandTotal < 0) {
 
             Notification::make()
                 ->title('Total transaksi tidak valid')
@@ -1459,7 +1451,6 @@ class POS extends Page
                             'status' => 'completed',
                             'payment_status' => 'paid',
                             'paid_at' => now(),
-                            'stock_deducted_at' => now(),
                             'payment_method' => $this->paymentMethod,
                             'paid_amount' => $paidAmount,
                             'change_amount' => $changeAmount,
@@ -1504,8 +1495,6 @@ class POS extends Page
                                 'payment_status' => 'paid',
 
                                 'paid_at' => now(),
-
-                                'stock_deducted_at' => now(),
 
                                 'source' => 'pos',
 
@@ -1581,30 +1570,10 @@ class POS extends Page
                             $quantity;
 
                         $this->storeCartLine($sale, $item, (float) ($pricing['lines'][$cartKey]['discount'] ?? 0));
-
-                        /*
-                        |--------------------------------------------------------------------------
-                        | REDUCE STOCK (HANYA UNTUK FIXED TYPE)
-                        |--------------------------------------------------------------------------
-                        */
-
-                        if ($product->rate_type !== 'duration') {
-                            // Reduce direct product stock
-                            $product->decrement(
-                                'stock',
-                                $quantity
-                            );
-
-                            // Reduce ingredient stock
-                            foreach ($product->ingredients as $ingredient) {
-                                $ingredientQuantity = (float) $ingredient->pivot->quantity * $quantity;
-
-                                if ($ingredientQuantity > 0) {
-                                    $ingredient->decrement('stock', $ingredientQuantity);
-                                }
-                            }
-                        }
                     }
+
+                    // Stok produk dan bahan: satu jalur dengan QRIS/VA/QR meja, idempoten lewat stock_deducted_at
+                    $sale->deductStock();
 
                     /*
                     |--------------------------------------------------------------------------

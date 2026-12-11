@@ -8,6 +8,7 @@ use App\Models\Customer;
 use App\Models\Product;
 use App\Models\Promotion;
 use App\Models\Sale;
+use App\Models\SaleItem;
 use App\Models\Tenant;
 use App\Models\TenantSetting;
 use App\Models\User;
@@ -169,4 +170,57 @@ it('lets the owner create a promo for the active tenant and keeps kitchen staff 
     test()->actingAs($kitchen);
 
     expect(PromotionResource::canViewAny())->toBeFalse();
+});
+
+it('lets a fully discounted sale be paid at Rp 0', function () {
+    [$tenant, $nasi] = discountWorld();
+    Promotion::create(['tenant_id' => $tenant->id, 'name' => 'Gratis', 'code' => 'GRATIS', 'type' => 'percent', 'value' => 100, 'applies_to' => 'order']);
+
+    Livewire::test(POS::class)
+        ->call('addToCart', $nasi)
+        ->set('voucherCode', 'GRATIS')
+        ->call('applyVoucher')
+        ->assertSet('appliedVoucher', 'GRATIS')
+        ->set('paidAmount', 0)
+        ->call('processPayment')
+        ->assertSet('cart', []);
+
+    expect(Sale::first())->status->toBe('completed')->grand_total->toBe('0.00')
+        ->and($nasi->fresh()->stock)->toBe(9.0);
+});
+
+it('multiplies a fixed per-product discount by the quantity on the line', function () {
+    [$tenant, $nasi] = discountWorld();
+    Promotion::create(['tenant_id' => $tenant->id, 'name' => 'Nasi hemat', 'type' => 'fixed', 'value' => 5000, 'applies_to' => 'items', 'product_id' => $nasi->id]);
+
+    Livewire::test(POS::class)
+        ->call('addToCart', $nasi)
+        ->call('addToCart', $nasi)
+        ->call('addToCart', $nasi)
+        ->set('paidAmount', 300000)
+        ->call('processPayment');
+
+    expect(Sale::first())->discount->toBe('15000.00')->grand_total->toBe('285000.00');
+});
+
+it('applies an item voucher only to its product and rejects it on a cart without that product', function () {
+    [$tenant, $nasi, $teh] = discountWorld();
+    Promotion::create(['tenant_id' => $tenant->id, 'name' => 'Teh 10%', 'code' => 'TEH10', 'type' => 'percent', 'value' => 10, 'applies_to' => 'items', 'product_id' => $teh->id]);
+
+    Livewire::test(POS::class)
+        ->call('addToCart', $nasi)
+        ->set('voucherCode', 'TEH10')
+        ->call('applyVoucher')
+        ->assertSet('appliedVoucher', null)
+        ->assertSet('voucherMessage', 'Voucher tidak berlaku untuk produk di keranjang')
+        ->call('addToCart', $teh)
+        ->set('voucherCode', 'TEH10')
+        ->call('applyVoucher')
+        ->assertSet('appliedVoucher', 'TEH10')
+        ->set('paidAmount', 200000)
+        ->call('processPayment');
+
+    expect(Sale::first())->discount->toBe('1100.00')
+        ->and(SaleItem::where('product_id', $teh->id)->value('discount'))->toBe('1100.00')
+        ->and(SaleItem::where('product_id', $nasi->id)->value('discount'))->toBe('0.00');
 });
