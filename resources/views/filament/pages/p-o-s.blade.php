@@ -1317,7 +1317,7 @@
                     @php
                         $isQrVa = in_array($paymentMethod, ['qris', 'va']);
                         $isManualConfirm = in_array($paymentMethod, ['transfer', 'qris_manual', 'edc']);
-                        $canPay = ($this->total > 0) && (
+                        $canPay = ($this->total >= 0) && (
                             ($paymentMethod === 'cash' && (float) $paidAmount >= (float) $this->total) ||
                             $isManualConfirm
                         );

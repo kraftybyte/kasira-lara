@@ -80,7 +80,7 @@ class PromotionEngine
                 if (! $promo->coversProduct($productId, $categoryId !== null ? (int) $categoryId : null)) {
                     continue;
                 }
-                $amount = $promo->discountOn($total);
+                $amount = $promo->discountOn($total, (float) ($line['quantity'] ?? 1));
                 if ($amount > $bestAmount) {
                     $best = $promo;
                     $bestAmount = $amount;
