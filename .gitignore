@@ -32,3 +32,6 @@ public/*.php
 .DS_Store
 *.zip
 *.sqlite
+
+# SVG heroicons terbit dari vendor:publish; blade-icons merender dari vendor/, bukan dari sini
+/public/vendor/blade-heroicons
