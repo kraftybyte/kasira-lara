@@ -126,14 +126,6 @@ class Table extends Model
     }
 
     /**
-     * Check if table is actually in use (has active orders).
-     */
-    public function isActuallyOccupied(): bool
-    {
-        return $this->hasActiveOrders();
-    }
-
-    /**
      * Get display status label based on actual order state.
      */
     public function getDisplayStatus(): string

@@ -209,7 +209,6 @@ class OrderDetailsModal extends Component
         if ($sale) {
             $sale->markAsServed();
             $this->loadOrders();
-            $this->dispatch('refreshTableOrders')->to(TablesOverview::class);
         }
     }
 
@@ -220,7 +219,6 @@ class OrderDetailsModal extends Component
         if ($sale) {
             $sale->markAsUnserved();
             $this->loadOrders();
-            $this->dispatch('refreshTableOrders')->to(TablesOverview::class);
         }
     }
 

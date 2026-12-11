@@ -352,15 +352,6 @@ class POS extends Page
             return $qrPath;
         }
 
-        // If it's stored as JSON array (Filament FileUpload format)
-        if (is_array($qrPath)) {
-            foreach ($qrPath as $item) {
-                if (is_array($item) && isset($item['path'])) {
-                    return $item['path'];
-                }
-            }
-        }
-
         return null;
     }
 
@@ -1809,14 +1800,6 @@ class POS extends Page
         return (float) $this->pricing()['net'];
     }
 
-    /**
-     * Harga keranjang sebelum diskon.
-     */
-    public function getCartGrossProperty(): float
-    {
-        return (float) $this->pricing()['gross'];
-    }
-
     /*
     |--------------------------------------------------------------------------
     | CART COUNT
@@ -3240,25 +3223,6 @@ class POS extends Page
         }
 
         return null;
-    }
-
-    /*
-    |--------------------------------------------------------------------------
-    | IS PAYWUS CONFIGURED
-    |--------------------------------------------------------------------------
-    */
-
-    public function getIsPaywuzConfiguredProperty(): bool
-    {
-        $tenant = Filament::getTenant();
-
-        if (! $tenant) {
-            return false;
-        }
-
-        $paywuz = new PaywuzService((int) $tenant->getKey());
-
-        return $paywuz->isConfigured() && $paywuz->isEnabled();
     }
 
     /*

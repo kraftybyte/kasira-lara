@@ -232,13 +232,6 @@ class Customer extends Model
         return self::getTierDiscounts()[$this->tier] ?? 0;
     }
 
-    public function calculateDiscount(float $amount): float
-    {
-        $discountPercent = $this->getTierDiscountPercent();
-
-        return $amount * ($discountPercent / 100);
-    }
-
     public function getTierBadgeColor(): string
     {
         return match ($this->tier) {

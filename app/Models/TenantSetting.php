@@ -139,15 +139,6 @@ class TenantSetting extends Model
     }
 
     /**
-     * Check if Paywuz is enabled and configured
-     */
-    public function isPaywuzConfigured(): bool
-    {
-        return $this->paywuz_enabled
-            && ! empty($this->paywuz_api_key);
-    }
-
-    /**
      * Check if loyalty is enabled and configured
      */
     public function isLoyaltyEnabled(): bool
