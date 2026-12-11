@@ -3,7 +3,6 @@
 namespace App\Filament\Resources\UserResource;
 
 use App\Filament\Resources\UserResource\Pages\ManageUsers;
-use App\Models\Tenant;
 use App\Models\User;
 use App\Services\Plan;
 use BackedEnum;
@@ -19,6 +18,7 @@ use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TagsColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Hash;
 use Spatie\Permission\Models\Role;
 use UnitEnum;
@@ -76,50 +76,35 @@ class UserResource extends Resource
 
                 Select::make('roles')
                     ->multiple()
-                    ->relationship('roles', 'name')
-                    ->options(fn () => static::assignableRoles()),
+                    ->relationship('roles', 'name', fn (Builder $query): Builder => static::assignableRoles($query)),
 
                 Select::make('tenants')
                     ->multiple()
                     ->label('Assign to Tenants')
-                    ->relationship('tenants', 'name')
-                    ->options(function () {
-                        $user = auth()->user();
-                        $tenant = Filament::getTenant();
+                    ->relationship('tenants', 'name', function (Builder $query): Builder {
+                        $query->where('tenants.is_active', true);
 
-                        // Super admin can assign to all active tenants
-                        if ($user && $user->hasRole('super_admin')) {
-                            return Tenant::where('is_active', true)->pluck('name', 'id')->toArray();
-                        }
-
-                        // Owner can only assign to tenants they own
-                        if ($user) {
-                            return Tenant::where('is_active', true)
-                                ->whereIn('id', $user->tenants()->pluck('tenants.id'))
-                                ->pluck('name', 'id')
-                                ->toArray();
-                        }
-
-                        return [];
+                        // Owner hanya boleh menempatkan user di tenant miliknya
+                        return auth()->user()?->hasRole('super_admin')
+                            ? $query
+                            : $query->whereIn('tenants.id', auth()->user()?->tenants()->pluck('tenants.id') ?? []);
                     })
                     ->helperText('Assign this user to one or more tenants'),
             ]);
     }
 
     /**
-     * Role yang boleh diberikan user saat ini. Role bersifat global, jadi owner tidak boleh membuat owner atau super_admin baru.
+     * Batasi query role ke yang boleh diberikan user saat ini. Role bersifat global, jadi owner tidak boleh membuat owner atau super_admin baru.
+     * Dipakai sebagai modifyQueryUsing, jadi daftar pilihan dan validasi memakai batasan yang sama.
      *
-     * @return array<int, string>
+     * @param  Builder<Role>  $query
+     * @return Builder<Role>
      */
-    public static function assignableRoles(): array
+    public static function assignableRoles(Builder $query): Builder
     {
-        $user = auth()->user();
-
-        if ($user && $user->hasRole('super_admin')) {
-            return Role::pluck('name', 'id')->toArray();
-        }
-
-        return Role::whereNotIn('name', ['super_admin', 'owner'])->pluck('name', 'id')->toArray();
+        return auth()->user()?->hasRole('super_admin')
+            ? $query
+            : $query->whereNotIn('roles.name', ['super_admin', 'owner']);
     }
 
     public static function table(Table $table): Table
