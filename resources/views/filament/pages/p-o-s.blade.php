@@ -1411,16 +1411,15 @@
             this.show = false;
         },
         skip() { if (this.timer) clearInterval(this.timer), this.timer = null; this.show = false; },
-        // Checker dapur saat bill disimpan: printer tersambung, atau dialog cetak browser dengan lebar kertas yang dipilih
+        // Checker dapur saat bill disimpan: printer tersambung langsung cetak; kalau tidak, popup pratinjau dengan tombol Cetak
+        checker: { show: false, url: '' },
         printChecker(data) {
             const p = window.KasiraPrinter;
             if (p && p.connected() && data.checker) { p.print(data.checker[p.width() === 48 ? 'w48' : 'w32'] ?? data.checker.w32, {}).catch(() => {}); return; }
             if (! data.checkerUrl) return;
-            // iframe tersembunyi, bukan window.open: dipicu tanpa klik, jadi jendela baru akan kena pop-up blocker
-            let f = document.getElementById('kasira-checker-frame');
-            if (! f) { f = document.createElement('iframe'); f.id = 'kasira-checker-frame'; f.title = 'Checker'; f.style.cssText = 'position:absolute;width:0;height:0;border:0'; document.body.appendChild(f); }
-            f.src = data.checkerUrl + '?size=' + (p && p.width() === 48 ? 80 : 58) + '&t=' + Date.now();
-        }
+            this.checker = { show: true, url: data.checkerUrl + '?size=' + (p && p.width() === 48 ? 80 : 58) + '&preview=1' };
+        },
+        printCheckerFrame() { try { this.$refs.checkerFrame.contentWindow.print(); } catch (e) {} }
     }" x-on:payment-success.window="openPopup($event.detail)" x-on:bill-saved.window="printChecker($event.detail)">
         <div x-show="show" x-cloak x-transition.opacity class="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
             <div x-show="show" x-transition:enter="transition ease-out duration-200" x-transition:enter-start="scale-95 opacity-0" x-transition:enter-end="scale-100 opacity-100" class="w-full max-w-sm overflow-hidden rounded-3xl bg-white shadow-xl dark:bg-gray-900">
@@ -1473,6 +1472,32 @@
                     </button>
                 </div>
 
+            </div>
+        </div>
+
+        {{-- Checker dapur tanpa printer: pratinjau halaman checker, cetak lewat tombol (klik, jadi tidak kena pop-up blocker) --}}
+        <div x-show="checker.show" x-cloak x-transition.opacity class="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4" x-on:keydown.escape.window="checker.show = false">
+            <div class="w-full max-w-sm overflow-hidden rounded-3xl bg-white shadow-xl dark:bg-gray-900">
+                <div class="relative px-6 pb-6 pt-8 text-center gradient-bg-soft">
+                    <button type="button" @click="checker.show = false" class="absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-lg text-gray-500 transition-colors hover:bg-white/60 hover:text-gray-900" aria-label="Tutup">
+                        <x-heroicon-o-x-mark class="h-5 w-5" />
+                    </button>
+                    <div class="mx-auto flex h-16 w-16 items-center justify-center rounded-full text-white shadow-lg gradient-bg">
+                        <x-heroicon-o-printer class="h-8 w-8" />
+                    </div>
+                    <h2 class="mt-4 text-xl font-bold text-gray-900 dark:text-white">Bill disimpan</h2>
+                    <p class="mt-1 text-sm text-gray-500">Printer tidak tersambung. Cetak checker dapur dari sini.</p>
+                </div>
+                <div class="mx-5 mt-5 overflow-hidden rounded-2xl border border-gray-200 bg-white dark:border-gray-700">
+                    <iframe x-ref="checkerFrame" :src="checker.show ? checker.url : 'about:blank'" title="Checker dapur" class="h-72 w-full"></iframe>
+                </div>
+                <div class="flex gap-3 p-5">
+                    <button type="button" @click="checker.show = false" class="flex-1 rounded-xl border border-gray-200 bg-white py-3 text-sm font-semibold text-gray-700 transition-colors hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700">Tutup</button>
+                    <button type="button" @click="printCheckerFrame()" class="flex flex-1 items-center justify-center gap-2 rounded-xl py-3 text-sm font-semibold text-white transition-transform hover:-translate-y-0.5 gradient-bg-shadow">
+                        <x-heroicon-o-printer class="h-4 w-4" />
+                        Cetak
+                    </button>
+                </div>
             </div>
         </div>
     </div>

@@ -29,8 +29,10 @@ it('prints the checker page for a kitchen member and hides it from other tenants
         ->assertSee('CHECKER DAPUR')
         ->assertSee('class="line big">#7 Bawa pulang', false)
         ->assertSee('class="line tall">2 x Soto Ayam Spesial', false)
-        ->assertDontSee('[[');
+        ->assertDontSee('[[')
+        ->assertSee('onload="window.print()"', false);
 
+    $this->actingAs($user)->get(route('checker.show', [$tenant, $sale]).'?size=58&preview=1')->assertOk()->assertDontSee('window.print()', false);
     $this->actingAs($user)->get(route('checker.show', [$other, $sale]))->assertNotFound();
 });
 
