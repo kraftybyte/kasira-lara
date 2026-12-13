@@ -241,7 +241,7 @@
                                     <option value="{{ $table->id }}">{{ $table->name }}</option>
                                 @endforeach
                                 @if($this->openNamedBills->isNotEmpty())
-                                    <optgroup label="Bill terbuka tanpa meja">
+                                    <optgroup label="Bill atas nama">
                                         @foreach($this->openNamedBills as $bill)
                                             <option value="bill:{{ $bill->id }}">{{ $bill->customer_name ?: $bill->invoice_number }}</option>
                                         @endforeach

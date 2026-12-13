@@ -190,6 +190,42 @@ class TablesOverview extends Page
             ->groupBy('table_id');
     }
 
+    /**
+     * Bill atas nama (tanpa meja): tampil seperti meja sementara sampai dibayar atau ditutup.
+     * Tidak diberi closed_at saat dibayar: papan dapur menyaring closed_at, tiketnya harus tetap tampil sampai selesai dimasak.
+     *
+     * @return Collection<int, Sale>
+     */
+    #[Computed]
+    public function namedBills(): Collection
+    {
+        return Sale::query()
+            ->where('tenant_id', (int) filament()->getTenant()?->getKey())
+            ->whereNull('table_id')
+            ->where('status', 'open')
+            ->whereNull('closed_at')
+            ->withCount('items')
+            ->orderBy('created_at')
+            ->get();
+    }
+
+    public function closeBill(int $saleId): void
+    {
+        Sale::query()
+            ->where('tenant_id', (int) filament()->getTenant()?->getKey())
+            ->whereNull('table_id')
+            ->where('status', 'open')
+            ->whereKey($saleId)
+            ->update(['closed_at' => now()]);
+
+        unset($this->namedBills);
+
+        Notification::make()
+            ->title('Bill ditutup')
+            ->success()
+            ->send();
+    }
+
     /*
     |--------------------------------------------------------------------------
     | MARK AS SERVED

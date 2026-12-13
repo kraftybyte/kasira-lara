@@ -227,6 +227,13 @@ class POS extends Page
         if ($tableId) {
             $this->selectTable((int) $tableId);
         }
+
+        // Bill atas nama dari halaman Meja
+        $billId = request()->query('bill');
+
+        if ($billId) {
+            $this->openNamedBill((int) $billId);
+        }
     }
 
     /*
@@ -2628,12 +2635,20 @@ class POS extends Page
         }
 
         $this->tableId = null;
+        $this->openNamedBill((int) substr($value, 5));
+    }
+
+    /**
+     * Memuat bill atas nama (tanpa meja) ke keranjang: dari pemilih meja atau ?bill= dari halaman Meja.
+     */
+    protected function openNamedBill(int $saleId): void
+    {
         $sale = Sale::query()
             ->where('tenant_id', (int) Filament::getTenant()?->getKey())
             ->whereNull('table_id')
             ->where('status', 'open')
             ->whereNull('closed_at')
-            ->find((int) substr($value, 5));
+            ->find($saleId);
 
         if (! $sale) {
             return;

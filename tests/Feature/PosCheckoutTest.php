@@ -604,7 +604,7 @@ it('opens a bill with only a buyer name, prints the checker, and lets it be reop
     expect((float) $bill->items()->sum('quantity'))->toBe(2.0);
 
     Livewire::test(POS::class)
-        ->assertSee('Bill terbuka tanpa meja')
+        ->assertSee('Bill atas nama')
         ->set('tableId', 'bill:'.$bill->id)
         ->assertSet('currentBillId', $bill->id)
         ->assertSet('tableId', null)
@@ -616,4 +616,16 @@ it('opens a bill with only a buyer name, prints the checker, and lets it be reop
     expect($bill->fresh())->status->toBe('completed')->payment_status->toBe('paid')
         ->and(Sale::count())->toBe(1)
         ->and($kopi->fresh()->stock)->toBe(8.0);
+    Livewire::test(POS::class)->assertDontSee('Bill atas nama');
+});
+
+it('opens a named bill from the tables page link', function () {
+    [$tenant] = posOwner();
+    Livewire::test(POS::class)->call('addToCart', posProduct($tenant, 'Kopi', 15000))->set('customerName', 'Budi')->call('saveToTable');
+    $bill = Sale::firstOrFail();
+
+    Livewire::withQueryParams(['bill' => (string) $bill->id])->test(POS::class)
+        ->assertSet('currentBillId', $bill->id)
+        ->assertSet('activeTableId', 'bill')
+        ->assertSet('customerName', 'Budi');
 });

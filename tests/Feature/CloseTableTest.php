@@ -2,11 +2,14 @@
 
 namespace Tests\Feature;
 
+use App\Filament\Pages\Tables\TablesOverview;
 use App\Models\Sale;
 use App\Models\SaleItem;
 use App\Models\Table;
 use App\Models\Tenant;
 use App\Models\User;
+use Filament\Facades\Filament;
+use Livewire\Livewire;
 use Spatie\Permission\Models\Role;
 
 beforeEach(function () {
@@ -99,4 +102,20 @@ test('sales are preserved with closed_at timestamp after closing table', functio
 
     // Table status should be available
     expect($table->fresh()->status)->toBe('available');
+});
+
+test('a bill saved under a buyer name shows as a temporary table until it is paid or closed', function () {
+    $this->actingAs($this->user);
+    Filament::setTenant($this->tenant);
+    $open = Sale::create(['tenant_id' => $this->tenant->id, 'invoice_number' => 'INV-NAMA-1', 'status' => 'open', 'customer_name' => 'Budi', 'grand_total' => 25000]);
+    Sale::create(['tenant_id' => $this->tenant->id, 'invoice_number' => 'INV-NAMA-2', 'status' => 'completed', 'payment_status' => 'paid', 'customer_name' => 'Sari', 'grand_total' => 10000]);
+
+    Livewire::test(TablesOverview::class)
+        ->assertSee('Budi')
+        ->assertSee('pos?bill='.$open->id)
+        ->assertDontSee('Sari')
+        ->call('closeBill', $open->id)
+        ->assertDontSee('Budi');
+
+    expect($open->fresh())->closed_at->not->toBeNull()->status->toBe('open');
 });

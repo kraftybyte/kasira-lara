@@ -269,6 +269,43 @@
             </div>
         @endforeach
 
+        {{-- Bill atas nama (tanpa meja): meja sementara, hilang setelah dibayar atau ditutup --}}
+        @foreach($this->namedBills as $bill)
+            <div class="card-hover overflow-hidden rounded-xl bg-white shadow-sm dark:bg-gray-800">
+                <div class="bg-gradient-to-br from-amber-500 to-amber-600 px-4 py-3 text-white">
+                    <div class="flex items-center justify-between">
+                        <div class="flex items-center gap-3">
+                            <div class="flex h-10 w-10 items-center justify-center rounded-lg bg-white/20">
+                                <x-heroicon-o-user class="h-5 w-5" />
+                            </div>
+                            <div>
+                                <h3 class="text-base font-bold">{{ $bill->customer_name ?: $bill->invoice_number }}</h3>
+                                <p class="text-xs text-amber-100">{{ $bill->items_count }} item &middot; Rp {{ number_format($bill->grand_total, 0, ',', '.') }}</p>
+                            </div>
+                        </div>
+                        <span class="rounded-full bg-white/20 px-2.5 py-1 text-xs font-semibold flex items-center gap-1">
+                            <x-heroicon-o-clock class="h-3 w-3" />
+                            Bill atas nama
+                        </span>
+                    </div>
+                </div>
+                <div class="p-4">
+                    <div class="flex gap-2">
+                        <a href="{{ url('/admin/' . filament()->getTenant()?->slug . '/pos?bill=' . $bill->id) }}"
+                            class="btn btn-primary btn-sm flex-1">
+                            <x-heroicon-o-plus class="h-4 w-4" />
+                            <span class="hidden sm:inline">Buka</span>
+                        </a>
+                        <button wire:click="closeBill({{ $bill->id }})"
+                            wire:confirm="Tutup bill {{ $bill->customer_name }}? Pesanan yang belum dibayar ikut ditutup."
+                            class="btn btn-danger btn-sm">
+                            <x-heroicon-o-x-circle class="h-4 w-4" />
+                        </button>
+                    </div>
+                </div>
+            </div>
+        @endforeach
+
         {{-- Available Tables - RED when available --}}
         @foreach($this->availableTables as $table)
             <div class="card-hover overflow-hidden rounded-xl bg-white shadow-sm dark:bg-gray-800">
