@@ -125,13 +125,18 @@ class SaleInfolist
 
         foreach ($record->items as $item) {
             $qty = number_format((int) $item->quantity, 0, ',', '.');
-            $price = number_format((float) $item->unit_price, 0, ',', '.');
+            $price = number_format((float) $item->unit_price + $item->modifiers_total, 0, ',', '.');
             $total = number_format((float) $item->total, 0, ',', '.');
+            $modifiers = $item->modifiers
+                ->map(fn ($m) => e($m->modifier_name).((float) $m->price != 0 ? ' '.((float) $m->price > 0 ? '+' : '').number_format((float) $m->price, 0, ',', '.') : ''))
+                ->implode(', ');
+            $extra = ($modifiers !== '' ? "<div class=\"text-xs text-blue-600 dark:text-blue-400\">{$modifiers}</div>" : '')
+                .(filled($item->notes) ? '<div class="text-xs text-amber-600 dark:text-amber-400">'.e($item->notes).'</div>' : '');
 
             $rows .= "
                 <tr class=\"group hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors\">
                     <td class=\"px-3 py-2\">
-                        <div class=\"font-medium text-sm text-gray-900 dark:text-white\">{$item->product_name}</div>
+                        <div class=\"font-medium text-sm text-gray-900 dark:text-white\">{$item->product_name}</div>{$extra}
                     </td>
                     <td class=\"px-3 py-2 text-center text-sm text-gray-600 dark:text-gray-400\">{$qty}</td>
                     <td class=\"px-3 py-2 text-right text-sm text-gray-600 dark:text-gray-400\">Rp {$price}</td>

@@ -1499,6 +1499,8 @@ class POS extends Page
                             'notes' => $this->paymentNotes ?: null,
                         ]);
 
+                        $this->closePaidNamedBill($existingBill);
+
                         // Update table to available
                         if ($table) {
                             $table->update(['status' => 'available']);
@@ -2441,6 +2443,17 @@ class POS extends Page
     }
 
     /**
+     * Bill atas nama selesai begitu dibayar; bill meja baru ditutup lewat Tutup Meja di halaman Meja.
+     * Sale takeaway langsung (bukan bill) tidak disentuh: papan dapur masih perlu tiketnya.
+     */
+    protected function closePaidNamedBill(Sale $sale): void
+    {
+        if ($this->currentBillId !== null && $sale->table_id === null) {
+            $sale->update(['closed_at' => now()]);
+        }
+    }
+
+    /**
      * Isi keranjang dari item sale tersimpan: satu baris per item, catatan dan modifier ikut, harga baris = harga dasar + modifier.
      *
      * @param  Collection<int, Sale>  $sales
@@ -3270,6 +3283,7 @@ class POS extends Page
 
             // Meja tetap terisi sampai ditutup lewat halaman Meja; markPaid mengurus status, Payment, dan stok.
             $sale->markPaid('qris', $sale->paywuz_transaction_id, $this->paymentNotes ?: null);
+            $this->closePaidNamedBill($sale);
 
             // Dispatch success event
             $receiptUrl = route('receipt.show', [
@@ -3671,6 +3685,7 @@ class POS extends Page
 
             // Meja tetap terisi sampai ditutup lewat halaman Meja; markPaid mengurus status, Payment, dan stok.
             $sale->markPaid('va', $sale->paywuz_transaction_id, $this->paymentNotes ?: null);
+            $this->closePaidNamedBill($sale);
 
             // Dispatch success event
             $receiptUrl = route('receipt.show', [

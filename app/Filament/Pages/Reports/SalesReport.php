@@ -6,6 +6,7 @@ use App\Models\Ingredient;
 use App\Models\Product;
 use App\Models\Sale;
 use App\Models\SaleItem;
+use App\Models\SaleItemModifier;
 use App\Models\Tenant;
 use BackedEnum;
 use Carbon\Carbon;
@@ -253,6 +254,24 @@ class SalesReport extends Page
             ->whereIn('sale_id', $this->salesQuery()->select('id'))
             ->selectRaw('product_name, SUM(quantity) as total_qty, SUM(total) as total_sales')
             ->groupBy('product_name')
+            ->orderByDesc('total_sales')
+            ->limit(10)
+            ->get();
+    }
+
+    /**
+     * Modifier terlaris: jumlah mengikuti qty baris itemnya, omzet = harga modifier × qty.
+     *
+     * @return Collection<int, SaleItemModifier>
+     */
+    public function getTopModifiersProperty(): Collection
+    {
+        return SaleItemModifier::query()
+            ->join('sale_items', 'sale_items.id', '=', 'sale_item_modifiers.sale_item_id')
+            ->whereIn('sale_items.sale_id', $this->salesQuery()->select('id'))
+            ->selectRaw('sale_item_modifiers.modifier_name, SUM(sale_items.quantity) as total_qty, SUM(sale_item_modifiers.price * sale_items.quantity) as total_sales')
+            ->groupBy('sale_item_modifiers.modifier_name')
+            ->orderByDesc('total_qty')
             ->orderByDesc('total_sales')
             ->limit(10)
             ->get();

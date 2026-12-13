@@ -192,6 +192,22 @@
                         <p class="mt-2 text-sm text-gray-500">Belum ada produk terjual</p>
                     </div>
                 @endif
+                @if($this->topModifiers->isNotEmpty())
+                    <div class="mt-4 border-t border-gray-100 pt-4 dark:border-gray-800">
+                        <p class="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500">Modifier terlaris</p>
+                        <div class="space-y-2">
+                            @foreach($this->topModifiers as $modifier)
+                                <div class="flex items-center gap-3">
+                                    <div class="flex-1 min-w-0">
+                                        <p class="truncate text-sm font-medium text-gray-900 dark:text-white">{{ $modifier->modifier_name }}</p>
+                                        <p class="text-xs text-gray-500">{{ number_format((float) $modifier->total_qty, 0) }} terjual</p>
+                                    </div>
+                                    <p class="text-sm font-bold text-blue-500">Rp {{ number_format((float) $modifier->total_sales, 0, ',', '.') }}</p>
+                                </div>
+                            @endforeach
+                        </div>
+                    </div>
+                @endif
             </div>
         </div>
 

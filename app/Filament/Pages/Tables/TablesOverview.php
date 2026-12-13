@@ -192,7 +192,7 @@ class TablesOverview extends Page
 
     /**
      * Bill atas nama (tanpa meja): tampil seperti meja sementara sampai dibayar atau ditutup.
-     * Tidak diberi closed_at saat dibayar: papan dapur menyaring closed_at, tiketnya harus tetap tampil sampai selesai dimasak.
+     * Dibayar berarti ditutup (closed_at); meja baru ditutup lewat Tutup Meja.
      *
      * @return Collection<int, Sale>
      */

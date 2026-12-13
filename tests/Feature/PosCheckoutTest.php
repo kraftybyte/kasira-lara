@@ -2,6 +2,7 @@
 
 use App\Filament\Pages\Dashboard;
 use App\Filament\Pages\POS;
+use App\Filament\Resources\Sales\Pages\ViewSale;
 use App\Models\Category;
 use App\Models\Customer;
 use App\Models\Ingredient;
@@ -20,6 +21,7 @@ use App\Services\SaleCancellationService;
 use Filament\Facades\Filament;
 use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Livewire;
+use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 
 /**
@@ -213,6 +215,32 @@ it('keeps modifier prices when a table bill is reloaded and stores them as separ
     $reloaded->set('paymentMethod', 'cash')->set('paidAmount', 20000)->call('processPayment');
     expect($bill->fresh())->status->toBe('completed')->grand_total->toBe('20000.00')
         ->and($bill->items()->first()->modifiers()->count())->toBe(1);
+
+    // Detail transaksi menampilkan modifier dan harga baris termasuk modifier
+    Role::findByName('owner')->givePermissionTo(Permission::firstOrCreate(['name' => 'ViewAny:Sale']), Permission::firstOrCreate(['name' => 'View:Sale']));
+    auth()->user()->unsetRelation('roles');
+    Livewire::test(ViewSale::class, ['record' => $bill->id])->assertSee('Extra Shot')->assertSee('5.000')->assertSee('Rp 20.000');
+});
+
+it('closes a named bill when it is paid but leaves a table bill open until the table is closed', function () {
+    [$tenant] = posOwner();
+    $kopi = posProduct($tenant, 'Kopi', 15000);
+    $table = Table::create(['tenant_id' => $tenant->id, 'name' => 'Meja 3', 'slug' => 'meja-3', 'status' => 'available', 'is_active' => true]);
+
+    Livewire::test(POS::class)->set('customerName', 'Budi')->call('addToCart', $kopi)->call('saveToTable');
+    $cashBill = Sale::whereNull('table_id')->where('customer_name', 'Budi')->firstOrFail();
+    Livewire::test(POS::class)->set('tableId', 'bill:'.$cashBill->id)->set('paymentMethod', 'cash')->set('paidAmount', 15000)->call('processPayment');
+    expect($cashBill->fresh())->status->toBe('completed')->closed_at->not->toBeNull();
+
+    Livewire::test(POS::class)->set('customerName', 'Sari')->call('addToCart', $kopi)->call('saveToTable');
+    $qrisBill = Sale::whereNull('table_id')->where('customer_name', 'Sari')->firstOrFail();
+    Livewire::test(POS::class)->set('tableId', 'bill:'.$qrisBill->id)->set('paymentMethod', 'qris')->call('generateQrisPayment')->call('confirmDemoQrisPayment');
+    expect($qrisBill->fresh())->status->toBe('completed')->closed_at->not->toBeNull();
+
+    Livewire::test(POS::class)->call('selectTable', $table->id)->call('addToCart', $kopi)->call('saveToTable');
+    $tableBill = Sale::where('table_id', $table->id)->firstOrFail();
+    Livewire::test(POS::class)->call('selectTable', $table->id)->set('paymentMethod', 'cash')->set('paidAmount', 15000)->call('processPayment');
+    expect($tableBill->fresh())->status->toBe('completed')->closed_at->toBeNull();
 });
 
 it('blocks the plus button when stock is exhausted', function () {

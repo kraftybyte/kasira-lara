@@ -45,7 +45,6 @@
             @endif
             <a href="{{ url('/admin/' . filament()->getTenant()?->slug . '/tables-overview') }}" class="btn btn-secondary btn-md whitespace-nowrap" title="Cek Meja" aria-label="Cek Meja">
                 <x-heroicon-o-table-cells class="h-4 w-4" />
-                <span>Cek Meja</span>
             </a>
             <a href="{{ url('/admin/' . filament()->getTenant()?->slug . '/pos') }}" class="btn btn-ghost btn-md whitespace-nowrap" title="Mulai baru" aria-label="Mulai baru">
                 <x-heroicon-o-arrow-uturn-left class="h-4 w-4" />

@@ -1,7 +1,11 @@
 <?php
 
 use App\Filament\Pages\Reports\SalesReport;
+use App\Models\Category;
+use App\Models\Product;
 use App\Models\Sale;
+use App\Models\SaleItem;
+use App\Models\SaleItemModifier;
 use App\Models\Tenant;
 use App\Models\User;
 use Filament\Facades\Filament;
@@ -48,4 +52,26 @@ it('leaves cancelled and unpaid sales out of the totals unless that status is ch
         ->and($page->instance()->totalSales)->toBe(1);
 
     expect($page->set('statusFilter', 'cancelled')->instance()->totalRevenue)->toBe(5000.0);
+});
+
+it('lists the best-selling modifiers with quantity and revenue', function () {
+    Role::create(['name' => 'owner']);
+    $tenant = Tenant::factory()->create();
+    $owner = User::factory()->create();
+    $owner->assignRole('owner');
+    $owner->tenants()->attach($tenant->id, ['status' => 'active']);
+    $this->actingAs($owner);
+    Filament::setTenant($tenant);
+    $category = Category::create(['tenant_id' => $tenant->id, 'name' => 'Umum', 'slug' => 'umum']);
+    $kopi = Product::create(['tenant_id' => $tenant->id, 'category_id' => $category->id, 'sku' => 'KOP-1', 'name' => 'Kopi', 'selling_price' => 20000, 'stock' => 10, 'is_active' => true]);
+    $sale = Sale::create(['tenant_id' => $tenant->id, 'invoice_number' => 'INV-MOD', 'status' => 'completed', 'payment_method' => 'cash', 'subtotal' => 46000, 'grand_total' => 46000]);
+    $item = SaleItem::create(['sale_id' => $sale->id, 'product_id' => $kopi->id, 'product_name' => 'Kopi', 'quantity' => 2, 'unit_price' => 20000, 'subtotal' => 46000, 'total' => 46000]);
+    SaleItemModifier::create(['sale_item_id' => $item->id, 'modifier_name' => 'Extra susu', 'price' => 3000]);
+    SaleItemModifier::create(['sale_item_id' => $item->id, 'modifier_name' => 'Dingin', 'price' => 0]);
+
+    $top = Livewire::test(SalesReport::class)->assertOk()->instance()->topModifiers;
+
+    expect($top->pluck('modifier_name')->all())->toBe(['Extra susu', 'Dingin'])
+        ->and((float) $top[0]->total_qty)->toBe(2.0)
+        ->and((float) $top[0]->total_sales)->toBe(6000.0);
 });
