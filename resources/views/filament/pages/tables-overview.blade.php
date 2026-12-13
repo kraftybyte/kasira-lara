@@ -297,10 +297,12 @@
                             class="btn btn-primary btn-sm">
                             <x-heroicon-o-plus class="h-4 w-4" />
                         </a>
-                        <button wire:click="requestCloseBill({{ $bill->id }}, '{{ $bill->customer_name ?: $bill->invoice_number }}')"
+                        {{-- Belum dibayar: tutup bill = bayar di kasir, lunas langsung tertutup --}}
+                        <a href="{{ url('/admin/' . filament()->getTenant()?->slug . '/pos?bill=' . $bill->id) }}"
                             class="btn btn-danger btn-sm">
                             <x-heroicon-o-x-circle class="h-4 w-4" />
-                        </button>
+                            <span>Tutup Bill</span>
+                        </a>
                     </div>
                 </div>
             </div>
@@ -399,9 +401,9 @@
                     <div class="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-amber-100 text-amber-600 dark:bg-amber-500/20 dark:text-amber-400">
                         <x-heroicon-o-question-mark-circle class="h-6 w-6" />
                     </div>
-                    <h3 class="text-base font-bold text-gray-900 dark:text-white">{{ $pendingCloseBillId ? 'Tutup Bill?' : 'Tutup Meja?' }}</h3>
+                    <h3 class="text-base font-bold text-gray-900 dark:text-white">Tutup Meja?</h3>
                     <p class="mt-2 text-sm text-gray-500">
-                        {{ $pendingCloseBillId ? 'Bill '.$pendingCloseTableName.' akan ditutup. Pesanan yang belum dibayar ikut ditutup.' : $pendingCloseTableName.' akan diselesaikan. Pastikan semua pesanan sudah diproses.' }}
+                        {{ $pendingCloseTableName }} akan diselesaikan. Pastikan semua pesanan sudah diproses.
                     </p>
                     <div class="mt-6 flex gap-3">
                         <button type="button"

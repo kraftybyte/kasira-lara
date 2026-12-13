@@ -129,7 +129,7 @@
 
                                             {{-- Items Summary --}}
                                             @php
-                                                $itemSummary = collect($order['items'])->take(5)->map(fn($i) => (int)$i['quantity'] . 'x ' . $i['product_name'])->implode(', ');
+                                                $itemSummary = collect($order['items'])->take(5)->map(fn($i) => (int)$i['quantity'] . 'x ' . $i['product_name'] . (empty($i['modifiers']) ? '' : ' (' . implode(', ', $i['modifiers']) . ')'))->implode(', ');
                                                 $moreItems = count($order['items']) - 5;
                                             @endphp
                                             <div class="px-4 py-2.5 bg-white border-t border-gray-100">
@@ -217,7 +217,7 @@
                                     {{-- Items --}}
                                     <div class="p-4 bg-white">
                                         @php
-                                            $itemSummary = collect($order['items'])->take(4)->map(fn($i) => (int)$i['quantity'] . 'x ' . $i['product_name'])->implode(', ');
+                                            $itemSummary = collect($order['items'])->take(4)->map(fn($i) => (int)$i['quantity'] . 'x ' . $i['product_name'] . (empty($i['modifiers']) ? '' : ' (' . implode(', ', $i['modifiers']) . ')'))->implode(', ');
                                             $moreItems = count($order['items']) - 4;
                                         @endphp
                                         <div class="rounded-lg bg-gray-50 p-3 mb-3">
@@ -240,6 +240,9 @@
                                                     </div>
                                                     <span class="text-gray-700 font-medium">Rp {{ number_format($item['subtotal'], 0, ',', '.') }}</span>
                                                 </div>
+                                                @if(!empty($item['modifiers']))
+                                                    <div class="ml-8 text-xs text-blue-600">{{ implode(', ', $item['modifiers']) }}</div>
+                                                @endif
                                                 @if(!empty($item['notes']))
                                                     <div class="ml-8 flex items-center gap-1 text-xs text-amber-600">
                                                         <x-heroicon-o-chat-bubble-left class="w-3 h-3"/>

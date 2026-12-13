@@ -191,8 +191,8 @@ class TablesOverview extends Page
     }
 
     /**
-     * Bill atas nama (tanpa meja): tampil seperti meja sementara sampai dibayar atau ditutup.
-     * Dibayar berarti ditutup (closed_at); meja baru ditutup lewat Tutup Meja.
+     * Bill atas nama (tanpa meja): tampil seperti meja sementara sampai dibayar.
+     * Dibayar berarti ditutup (closed_at); tidak bisa ditutup tanpa bayar. Meja ditutup lewat Tutup Meja setelah lunas.
      *
      * @return Collection<int, Sale>
      */
@@ -207,23 +207,6 @@ class TablesOverview extends Page
             ->withCount('items')
             ->orderBy('created_at')
             ->get();
-    }
-
-    public function closeBill(int $saleId): void
-    {
-        Sale::query()
-            ->where('tenant_id', (int) filament()->getTenant()?->getKey())
-            ->whereNull('table_id')
-            ->where('status', 'open')
-            ->whereKey($saleId)
-            ->update(['closed_at' => now()]);
-
-        unset($this->namedBills);
-
-        Notification::make()
-            ->title('Bill ditutup')
-            ->success()
-            ->send();
     }
 
     /*
@@ -367,28 +350,32 @@ class TablesOverview extends Page
 
     public ?string $pendingCloseTableName = null;
 
-    public ?int $pendingCloseBillId = null;
-
+    /** Masih ada pesanan belum dibayar: ke kasir dulu; meja baru bisa ditutup setelah lunas. */
     public function requestCloseTable(int $tableId, string $tableName): void
     {
+        $tenant = filament()->getTenant();
+        $unpaid = Sale::query()
+            ->where('tenant_id', (int) $tenant?->getKey())
+            ->where('table_id', $tableId)
+            ->whereNull('closed_at')
+            ->where('status', '!=', 'cancelled')
+            ->where(fn ($q) => $q->whereNull('payment_status')->orWhere('payment_status', '!=', 'paid'))
+            ->exists();
+
+        if ($unpaid) {
+            $this->redirect(url('/admin/'.$tenant?->getRouteKey().'/pos?table='.$tableId), navigate: true);
+
+            return;
+        }
+
         $this->showCloseTableConfirm = true;
         $this->pendingCloseTableId = $tableId;
         $this->pendingCloseTableName = $tableName;
     }
 
-    /** Bill atas nama memakai modal konfirmasi yang sama dengan meja. */
-    public function requestCloseBill(int $saleId, string $name): void
-    {
-        $this->showCloseTableConfirm = true;
-        $this->pendingCloseBillId = $saleId;
-        $this->pendingCloseTableName = $name;
-    }
-
     public function confirmCloseTable(): void
     {
-        if ($this->pendingCloseBillId) {
-            $this->closeBill($this->pendingCloseBillId);
-        } elseif ($this->pendingCloseTableId) {
+        if ($this->pendingCloseTableId) {
             $this->closeTable($this->pendingCloseTableId);
         }
 
@@ -399,7 +386,6 @@ class TablesOverview extends Page
     {
         $this->showCloseTableConfirm = false;
         $this->pendingCloseTableId = null;
-        $this->pendingCloseBillId = null;
         $this->pendingCloseTableName = null;
     }
 

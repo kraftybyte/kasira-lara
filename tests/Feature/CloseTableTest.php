@@ -6,6 +6,7 @@ use App\Filament\Pages\Tables\TablesOverview;
 use App\Livewire\OrderDetailsModal;
 use App\Models\Sale;
 use App\Models\SaleItem;
+use App\Models\SaleItemModifier;
 use App\Models\Table;
 use App\Models\Tenant;
 use App\Models\User;
@@ -111,24 +112,48 @@ test('a bill saved under a buyer name shows as a temporary table until it is pai
     $open = Sale::create(['tenant_id' => $this->tenant->id, 'invoice_number' => 'INV-NAMA-1', 'status' => 'open', 'customer_name' => 'Budi', 'grand_total' => 25000]);
     Sale::create(['tenant_id' => $this->tenant->id, 'invoice_number' => 'INV-NAMA-2', 'status' => 'completed', 'payment_status' => 'paid', 'customer_name' => 'Sari', 'grand_total' => 10000]);
 
-    SaleItem::create(['sale_id' => $open->id, 'product_name' => 'Kopi Susu', 'quantity' => 2, 'unit_price' => 12500, 'subtotal' => 25000, 'total' => 25000]);
+    $item = SaleItem::create(['sale_id' => $open->id, 'product_name' => 'Kopi Susu', 'quantity' => 2, 'unit_price' => 12500, 'subtotal' => 25000, 'total' => 25000]);
+    SaleItemModifier::create(['sale_item_id' => $item->id, 'modifier_name' => 'Extra Susu', 'price' => 0]);
 
     Livewire::test(OrderDetailsModal::class)
         ->dispatch('showBillDetails', saleId: $open->id)
         ->assertSet('isOpen', true)
         ->assertSee('Budi')
-        ->assertSee('Kopi Susu');
+        ->assertSee('Kopi Susu')
+        ->assertSee('Extra Susu');
 
+    // Tutup Bill tidak menutup tanpa bayar: tombolnya membawa ke kasir, lunas baru tertutup
     Livewire::test(TablesOverview::class)
         ->assertSee('Budi')
+        ->assertSee('Tutup Bill')
         ->assertSee('pos?bill='.$open->id)
-        ->assertDontSee('Sari')
-        ->call('requestCloseBill', $open->id, 'Budi')
-        ->assertSet('showCloseTableConfirm', true)
-        ->assertSee('Tutup Bill?')
-        ->call('confirmCloseTable')
-        ->assertSet('showCloseTableConfirm', false)
-        ->assertDontSee('Budi');
+        ->assertDontSee('Sari');
 
-    expect($open->fresh())->closed_at->not->toBeNull()->status->toBe('open');
+    expect($open->fresh())->closed_at->toBeNull()->status->toBe('open');
+});
+
+test('closing a table with unpaid orders goes to the cashier first; a paid table asks for confirmation', function () {
+    $this->actingAs($this->user);
+    Filament::setTenant($this->tenant);
+    $table = Table::create(['tenant_id' => $this->tenant->id, 'name' => 'Meja 9', 'slug' => 'meja-9', 'status' => 'active', 'is_active' => true]);
+    $sale = Sale::create(['tenant_id' => $this->tenant->id, 'table_id' => $table->id, 'invoice_number' => 'INV-M9', 'status' => 'open', 'grand_total' => 15000]);
+
+    Livewire::test(TablesOverview::class)
+        ->call('requestCloseTable', $table->id, 'Meja 9')
+        ->assertSet('showCloseTableConfirm', false)
+        ->assertRedirect(url('/admin/'.$this->tenant->getRouteKey().'/pos?table='.$table->id));
+
+    expect($sale->fresh()->closed_at)->toBeNull();
+
+    $sale->update(['status' => 'completed', 'payment_status' => 'paid']);
+
+    Livewire::test(TablesOverview::class)
+        ->call('requestCloseTable', $table->id, 'Meja 9')
+        ->assertNoRedirect()
+        ->assertSet('showCloseTableConfirm', true)
+        ->assertSee('Tutup Meja?')
+        ->call('confirmCloseTable');
+
+    expect($sale->fresh()->closed_at)->not->toBeNull()
+        ->and($table->fresh()->status)->toBe('available');
 });

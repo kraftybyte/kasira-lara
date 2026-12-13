@@ -105,7 +105,7 @@ class OrderDetailsModal extends Component
     public function loadOrders()
     {
         if ($this->selectedBillId) {
-            $sale = Sale::query()->where('tenant_id', $this->selectedTenantId)->with(['items.product', 'table'])->find($this->selectedBillId);
+            $sale = Sale::query()->where('tenant_id', $this->selectedTenantId)->with(['items.product', 'items.modifiers', 'table'])->find($this->selectedBillId);
             $this->orders = $sale ? [[
                 'table_id' => 'no_table',
                 'table_name' => $this->selectedTableName,
@@ -129,7 +129,7 @@ class OrderDetailsModal extends Component
             ->where('table_id', $this->selectedTableId)
             ->where('tenant_id', $this->selectedTenantId)
             ->whereNull('closed_at')  // Only show orders that are not closed
-            ->with(['items.product', 'table'])
+            ->with(['items.product', 'items.modifiers', 'table'])
             ->orderByDesc('created_at')
             ->get();
 
@@ -167,7 +167,7 @@ class OrderDetailsModal extends Component
         $sales = Sale::query()
             ->where('tenant_id', $this->selectedTenantId)
             ->whereNull('closed_at')  // Only show orders that are not closed
-            ->with(['items.product', 'table'])
+            ->with(['items.product', 'items.modifiers', 'table'])
             ->orderByDesc('created_at')
             ->get();
 
@@ -235,6 +235,7 @@ class OrderDetailsModal extends Component
                     'unit_price' => (float) $item->unit_price,
                     'subtotal' => (float) $item->subtotal,
                     'notes' => $item->notes,
+                    'modifiers' => $item->modifiers->pluck('modifier_name')->all(),
                     'rate_type' => $item->product?->rate_type ?? 'fixed',
                     'is_duration' => $item->product?->rate_type === 'duration',
                 ];
