@@ -257,11 +257,21 @@
                             class="btn btn-secondary btn-sm">
                             <x-heroicon-o-qr-code class="h-4 w-4" />
                         </button>
-                        <button
-                            wire:click="requestCloseTable({{ $table->id }}, '{{ $table->name }}')"
-                            class="btn btn-danger btn-sm">
-                            <x-heroicon-o-x-circle class="h-4 w-4" />
-                        </button>
+                        @if($unpaidOrders->count() > 0)
+                            {{-- Belum lunas: tutup bill = bayar di kasir --}}
+                            <a href="{{ url('/admin/' . filament()->getTenant()?->slug . '/pos?table=' . $table->id) }}"
+                                class="btn btn-danger btn-sm">
+                                <x-heroicon-o-x-circle class="h-4 w-4" />
+                                <span>Tutup Bill</span>
+                            </a>
+                        @else
+                            <button
+                                wire:click="requestCloseTable({{ $table->id }}, '{{ $table->name }}')"
+                                class="btn btn-danger btn-sm">
+                                <x-heroicon-o-x-circle class="h-4 w-4" />
+                                <span>Tutup Meja</span>
+                            </button>
+                        @endif
                     </div>
                 </div>
             </div>
@@ -287,8 +297,14 @@
                         </span>
                     </div>
                 </div>
-                <div class="p-4">
-                    <div class="flex gap-2">
+                <div class="p-4 space-y-3">
+                    <div class="grid grid-cols-3 gap-2">
+                        <div class="rounded-lg bg-amber-50 p-2.5 text-center dark:bg-amber-500/10">
+                            <p class="text-lg font-bold text-amber-600 dark:text-amber-300">1</p>
+                            <p class="text-[10px] font-medium text-amber-600 dark:text-amber-400">Tunda</p>
+                        </div>
+                    </div>
+                    <div class="flex flex-wrap gap-2">
                         <button type="button" wire:click="$dispatch('showBillDetails', { saleId: {{ $bill->id }} })" class="btn btn-secondary btn-sm min-w-[5rem] flex-1">
                             <x-heroicon-o-eye class="h-4 w-4" />
                             <span class="hidden sm:inline">Lihat</span>

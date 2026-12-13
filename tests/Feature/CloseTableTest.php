@@ -139,6 +139,7 @@ test('closing a table with unpaid orders goes to the cashier first; a paid table
     $sale = Sale::create(['tenant_id' => $this->tenant->id, 'table_id' => $table->id, 'invoice_number' => 'INV-M9', 'status' => 'open', 'grand_total' => 15000]);
 
     Livewire::test(TablesOverview::class)
+        ->assertSee('Tutup Bill')
         ->call('requestCloseTable', $table->id, 'Meja 9')
         ->assertSet('showCloseTableConfirm', false)
         ->assertRedirect(url('/admin/'.$this->tenant->getRouteKey().'/pos?table='.$table->id));
@@ -148,6 +149,8 @@ test('closing a table with unpaid orders goes to the cashier first; a paid table
     $sale->update(['status' => 'completed', 'payment_status' => 'paid']);
 
     Livewire::test(TablesOverview::class)
+        ->assertSee('Tutup Meja')
+        ->assertDontSee('Tutup Bill')
         ->call('requestCloseTable', $table->id, 'Meja 9')
         ->assertNoRedirect()
         ->assertSet('showCloseTableConfirm', true)
