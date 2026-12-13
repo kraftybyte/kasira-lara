@@ -16,12 +16,18 @@ test('admin pages use the locale chosen in app settings', function () {
     expect(app()->getLocale())->toBe('id');
 });
 
-test('admin pages keep the config locale when none is chosen', function () {
+test('admin pages are Indonesian when no language is chosen, English only when chosen', function () {
     AppSetting::create([]);
 
     $this->get('/admin/login')->assertOk();
 
-    expect(app()->getLocale())->toBe(config('app.locale'));
+    expect(app()->getLocale())->toBe('id');
+
+    AppSetting::query()->update(['locale' => 'en']);
+
+    $this->get('/admin/login')->assertOk();
+
+    expect(app()->getLocale())->toBe('en');
 });
 
 test('super admin can save the display language from app settings', function () {

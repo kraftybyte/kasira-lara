@@ -196,8 +196,9 @@
     @once
         @push('scripts')
             <script>
-                // Angka statistik naik dari 0 ke nilainya saat halaman dibuka; dilewati kalau pengguna minta tanpa animasi
-                document.addEventListener('alpine:init', () => {
+                // Angka statistik naik dari 0 ke nilainya saat halaman dibuka; dilewati kalau pengguna minta tanpa animasi.
+                // Lewat navigasi SPA, Alpine sudah hidup dan alpine:init tidak terpicu lagi, jadi daftarkan langsung.
+                const registerCountUp = () => {
                     Alpine.data('countUp', (target, prefix = '') => ({
                         text: prefix + new Intl.NumberFormat('id-ID').format(target),
                         init() {
@@ -211,7 +212,8 @@
                             requestAnimationFrame(step);
                         },
                     }));
-                });
+                };
+                window.Alpine ? registerCountUp() : document.addEventListener('alpine:init', registerCountUp);
             </script>
         @endpush
     @endonce

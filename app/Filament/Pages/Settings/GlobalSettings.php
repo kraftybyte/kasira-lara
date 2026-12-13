@@ -81,7 +81,7 @@ class GlobalSettings extends Page implements HasForms
                                 'id' => 'Bahasa Indonesia',
                                 'en' => 'English',
                             ])
-                            ->placeholder('Ikuti pengaturan server')
+                            ->placeholder('Bahasa Indonesia (bawaan)')
                             ->helperText('Berlaku untuk teks bawaan panel admin: tabel, tombol, pesan validasi. Teks khusus Kasira tetap Bahasa Indonesia.'),
                     ]),
 
