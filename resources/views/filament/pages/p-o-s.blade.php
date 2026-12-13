@@ -31,7 +31,7 @@
                                     <p class="text-lg font-bold text-gray-900 dark:text-white">Reservasi</p>
                                     <p class="text-sm text-primary-600 dark:text-primary-400">{{ $this->reservation->customer_name }} - {{ $this->reservation->guest_count }} orang</p>
                                 @elseif($this->activeTableId)
-                                    <p class="text-lg font-bold text-gray-900 dark:text-white">{{ $this->selectedTable?->name ?? 'Meja Aktif' }}</p>
+                                    <p class="text-lg font-bold text-gray-900 dark:text-white">{{ $this->selectedTable?->name ?? (trim((string) $customerName) ?: 'Meja Aktif') }}</p>
                                     <p class="text-sm text-primary-600 dark:text-primary-400">Bill sedang aktif</p>
                                 @elseif($this->tableId)
                                     <p class="text-lg font-bold text-gray-900 dark:text-white">{{ $this->selectedTable?->name ?? 'Meja Dipilih' }}</p>
@@ -56,6 +56,8 @@
                                 <x-heroicon-o-x-mark class="h-4 w-4" />
                                 @if($this->tableId === 'takeaway')
                                     Batal
+                                @elseif($this->activeTableId === 'bill')
+                                    Tutup
                                 @else
                                     Tutup Meja
                                 @endif
@@ -218,7 +220,7 @@
                     <div class="flex items-center gap-2 border-b border-gray-100 px-4 py-2 dark:border-gray-700">
                         <x-heroicon-o-archive-box class="h-4 w-4 shrink-0 text-gray-400" />
                         @if($this->activeTableId)
-                            <span class="text-sm font-medium text-gray-900 dark:text-white">{{ $this->selectedTable?->name ?? 'Meja aktif' }}</span>
+                            <span class="text-sm font-medium text-gray-900 dark:text-white">{{ $this->selectedTable?->name ?? (trim((string) $customerName) ?: 'Bill terbuka') }}</span>
                         @else
                             @if ((! $this->tableId || $this->tableId === 'takeaway') && ! $customerId)
                                 <input
@@ -238,6 +240,13 @@
                                 @foreach($this->availableTables as $table)
                                     <option value="{{ $table->id }}">{{ $table->name }}</option>
                                 @endforeach
+                                @if($this->openNamedBills->isNotEmpty())
+                                    <optgroup label="Bill terbuka tanpa meja">
+                                        @foreach($this->openNamedBills as $bill)
+                                            <option value="bill:{{ $bill->id }}">{{ $bill->customer_name ?: $bill->invoice_number }}</option>
+                                        @endforeach
+                                    </optgroup>
+                                @endif
                             </select>
                         @endif
                     </div>
@@ -404,17 +413,16 @@
                                 <x-heroicon-o-credit-card class="h-5 w-5" />
                                 Bayar Sekarang
                             </button>
-                        @elseif(count($cart) > 0 && $this->tableId)
-                            {{-- Save & Pay Button (same style as Bayar Sekarang --}}
+                        @elseif(count($cart) > 0 && ($this->tableId || trim((string) $customerName) !== '' || $customerId))
+                            {{-- Meja: simpan lalu bayar. Tanpa meja: bill terbuka atas nama pembeli, checker dicetak --}}
                             <button type="button" wire:click="saveToTable" class="btn btn-primary btn-lg w-full shadow-lg">
                                 <x-heroicon-o-check-circle class="h-5 w-5" />
-                                Simpan & Bayar
+                                {{ $this->tableId ? 'Simpan & Bayar' : 'Simpan Bill' }}
                             </button>
                         @elseif(count($cart) > 0)
-                            {{-- Need Table Selection for Duration Products --}}
                             <button type="button" disabled class="btn btn-primary btn-lg w-full opacity-50 shadow-lg">
                                 <x-heroicon-o-information-circle class="h-5 w-5" />
-                                Pilih Meja Dulu
+                                Pilih meja atau isi nama
                             </button>
                         @else
                             {{-- Regular Checkout Button --}}
@@ -1402,8 +1410,14 @@
             window.open(this.dialogUrl(), '_blank', 'width=420,height=700,scrollbars=yes,resizable=yes');
             this.show = false;
         },
-        skip() { if (this.timer) clearInterval(this.timer), this.timer = null; this.show = false; }
-    }" x-on:payment-success.window="openPopup($event.detail)">
+        skip() { if (this.timer) clearInterval(this.timer), this.timer = null; this.show = false; },
+        // Checker dapur saat bill disimpan: printer tersambung, atau dialog cetak browser dengan lebar kertas yang dipilih
+        printChecker(data) {
+            const p = window.KasiraPrinter;
+            if (p && p.connected() && data.checker) { p.print(data.checker[p.width() === 48 ? 'w48' : 'w32'] ?? data.checker.w32, {}).catch(() => {}); return; }
+            if (data.checkerUrl) window.open(data.checkerUrl + '?size=' + (p && p.width() === 48 ? 80 : 58), '_blank', 'width=420,height=720');
+        }
+    }" x-on:payment-success.window="openPopup($event.detail)" x-on:bill-saved.window="printChecker($event.detail)">
         <div x-show="show" x-cloak x-transition.opacity class="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
             <div x-show="show" x-transition:enter="transition ease-out duration-200" x-transition:enter-start="scale-95 opacity-0" x-transition:enter-end="scale-100 opacity-100" class="w-full max-w-sm overflow-hidden rounded-3xl bg-white shadow-xl dark:bg-gray-900">
 

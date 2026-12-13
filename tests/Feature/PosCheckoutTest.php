@@ -580,3 +580,38 @@ it('keeps receipt modifier rows when the modifier is deleted from the menu', fun
     expect(SaleItemModifier::count())->toBe(1)
         ->and(SaleItemModifier::first())->product_modifier_id->toBeNull()->modifier_name->toBe('Susu');
 });
+
+it('opens a bill with only a buyer name, prints the checker, and lets it be reopened and paid', function () {
+    [$tenant] = posOwner();
+    $kopi = posProduct($tenant, 'Kopi', 15000);
+
+    Livewire::test(POS::class)->call('addToCart', $kopi)->call('saveToTable')->assertNotified('Pilih meja atau isi nama pembeli');
+    expect(Sale::count())->toBe(0);
+
+    $page = Livewire::test(POS::class)
+        ->call('addToCart', $kopi)
+        ->set('customerName', 'Budi')
+        ->call('saveToTable')
+        ->assertDispatched('bill-saved')
+        ->assertSet('activeTableId', 'bill');
+    $bill = Sale::firstOrFail();
+    expect($bill)->status->toBe('open')->table_id->toBeNull()->customer_name->toBe('Budi')
+        ->and($page->get('currentBillId'))->toBe($bill->id);
+
+    $page->call('addToCart', $kopi)->call('saveToTable')->assertDispatched('bill-saved');
+    expect((float) $bill->items()->sum('quantity'))->toBe(2.0);
+
+    Livewire::test(POS::class)
+        ->assertSee('Bill terbuka tanpa meja')
+        ->set('tableId', 'bill:'.$bill->id)
+        ->assertSet('currentBillId', $bill->id)
+        ->assertSet('tableId', null)
+        ->assertSet('customerName', 'Budi')
+        ->set('paymentMethod', 'cash')
+        ->set('paidAmount', 30000)
+        ->call('processPayment');
+
+    expect($bill->fresh())->status->toBe('completed')->payment_status->toBe('paid')
+        ->and(Sale::count())->toBe(1)
+        ->and($kopi->fresh()->stock)->toBe(8.0);
+});

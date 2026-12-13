@@ -2539,15 +2539,6 @@ class POS extends Page
             return;
         }
 
-        if (! $this->tableId) {
-            Notification::make()
-                ->title('Pilih meja terlebih dahulu')
-                ->warning()
-                ->send();
-
-            return;
-        }
-
         $tenant = Filament::getTenant();
 
         if (! $tenant) {
@@ -2560,6 +2551,28 @@ class POS extends Page
         }
 
         $tenantId = (int) $tenant->getKey();
+
+        // Tanpa meja: bill terbuka atas nama pembeli; kalau billnya sedang dibuka, item ditambahkan ke sana
+        if (! $this->tableId) {
+            if ($this->currentBillId) {
+                $this->addItemsToExistingBill(Sale::where('tenant_id', $tenantId)->find($this->currentBillId));
+
+                return;
+            }
+
+            if (! $this->customerId && $this->customerNameValue() === null) {
+                Notification::make()
+                    ->title('Pilih meja atau isi nama pembeli')
+                    ->warning()
+                    ->send();
+
+                return;
+            }
+
+            $this->createNewBillForTable(null);
+
+            return;
+        }
 
         $table = Table::query()
             ->where('tenant_id', $tenantId)
@@ -2589,13 +2602,70 @@ class POS extends Page
         $this->createNewBillForTable($table);
     }
 
+    /**
+     * Bill terbuka tanpa meja (atas nama pembeli), supaya bisa dibuka lagi dari pemilih meja untuk ditambah atau dibayar.
+     *
+     * @return Collection<int, Sale>
+     */
+    public function getOpenNamedBillsProperty(): Collection
+    {
+        return Sale::query()
+            ->where('tenant_id', (int) Filament::getTenant()?->getKey())
+            ->whereNull('table_id')
+            ->where('status', 'open')
+            ->whereNull('closed_at')
+            ->orderBy('created_at')
+            ->get(['id', 'invoice_number', 'customer_name']);
+    }
+
+    /**
+     * Pilihan "bill:ID" di pemilih meja memuat bill tanpa meja ke keranjang.
+     */
+    public function updatedTableId(?string $value): void
+    {
+        if (! str_starts_with((string) $value, 'bill:')) {
+            return;
+        }
+
+        $this->tableId = null;
+        $sale = Sale::query()
+            ->where('tenant_id', (int) Filament::getTenant()?->getKey())
+            ->whereNull('table_id')
+            ->where('status', 'open')
+            ->whereNull('closed_at')
+            ->find((int) substr($value, 5));
+
+        if (! $sale) {
+            return;
+        }
+
+        $this->loadBillToCart($sale);
+        $this->currentBillId = $sale->id;
+        $this->activeTableId = 'bill';
+    }
+
+    /**
+     * Checker dapur dicetak otomatis tiap bill disimpan: ke printer yang tersambung, atau lewat dialog cetak browser.
+     * shortcut: penambahan item mencetak ulang seluruh bill, bukan hanya item baru; ubah ke selisih kalau dapur mengeluh
+     */
+    protected function dispatchChecker(Sale $sale): void
+    {
+        $sale = $sale->fresh();
+
+        $this->dispatch(
+            'bill-saved',
+            checker: ['w32' => ReceiptText::kitchenLines($sale, 32), 'w48' => ReceiptText::kitchenLines($sale, 48)],
+            checkerUrl: route('checker.show', ['tenant' => Filament::getTenant()?->getRouteKey(), 'sale' => $sale->getRouteKey()]),
+        );
+    }
+
     /*
     |--------------------------------------------------------------------------
     | CREATE NEW BILL FOR TABLE
     |--------------------------------------------------------------------------
     */
 
-    protected function createNewBillForTable(Table $table): void
+    protected function createNewBillForTable(?Table $table): void
     {
         $tenant = Filament::getTenant();
         $tenantId = (int) $tenant->getKey();
@@ -2615,7 +2685,7 @@ class POS extends Page
             // Create sale
             $sale = Sale::create([
                 'tenant_id' => $tenantId,
-                'table_id' => $table->id,
+                'table_id' => $table?->id,
                 'customer_id' => $this->customerId,
                 'customer_name' => $this->customerNameValue(),
                 'reservation_id' => $this->reservationId,
@@ -2637,15 +2707,17 @@ class POS extends Page
             }
 
             // Update table status
-            $table->update(['status' => 'active']);
+            $table?->update(['status' => 'active']);
 
             DB::commit();
 
             $this->currentBillId = $sale->id;
-            $this->activeTableId = $this->tableId;
+            $this->activeTableId = $table ? $this->tableId : 'bill';
+
+            $this->dispatchChecker($sale);
 
             Notification::make()
-                ->title('Bill disimpan ke meja '.$table->name)
+                ->title($table ? 'Bill disimpan ke meja '.$table->name : 'Bill disimpan atas nama '.($this->customerNameValue() ?? 'pelanggan'))
                 ->success()
                 ->send();
 
@@ -2705,6 +2777,7 @@ class POS extends Page
 
             // Reload cart from DB to get fresh sale_item_ids
             $this->loadBillToCart($sale->fresh());
+            $this->dispatchChecker($sale);
 
             Notification::make()
                 ->title('Bill disimpan')
