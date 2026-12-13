@@ -152,6 +152,10 @@ class POS extends Page
     #[Locked]
     public ?int $modifierProductId = null;
 
+    /** Kunci baris keranjang yang modifiernya sedang diubah; null = produk baru. */
+    #[Locked]
+    public ?string $modifierCartKey = null;
+
     #[Locked]
     public array $selectedModifiers = [];
 
@@ -416,18 +420,27 @@ class POS extends Page
     |--------------------------------------------------------------------------
     */
 
-    public function openModifierModal(int $productId): void
+    public function openModifierModal(int $productId, ?string $cartKey = null): void
     {
+        $line = $this->cart[$cartKey ?? ''] ?? null;
+
+        // Baris yang sudah tersimpan di bill tidak diubah dari keranjang; pilihannya jadi baris baru
+        if (! empty($line['sale_item_id'])) {
+            $line = null;
+        }
+
         $this->modifierProductId = $productId;
+        $this->modifierCartKey = $line ? $cartKey : null;
         $this->showModifierModal = true;
-        $this->selectedModifiers = [];
-        $this->modifierNotes = '';
+        $this->selectedModifiers = $line['modifiers'] ?? [];
+        $this->modifierNotes = (string) ($line['notes'] ?? '');
     }
 
     public function closeModifierModal(): void
     {
         $this->showModifierModal = false;
         $this->modifierProductId = null;
+        $this->modifierCartKey = null;
         $this->selectedModifiers = [];
         $this->modifierNotes = '';
     }
@@ -440,8 +453,10 @@ class POS extends Page
         $modifierType = ProductModifier::find($modifierId)?->type ?? 'addon';
 
         if ($modifierType === 'option') {
-            // Replace all option modifiers with this one
-            $this->selectedModifiers = [$modifier];
+            // Pilihan (radio): hanya satu, tambahan (addon) yang sudah dipilih tetap
+            $optionIds = ProductModifier::where('product_id', $this->modifierProductId)->where('type', 'option')->pluck('id')->all();
+            $this->selectedModifiers = array_values(array_filter($this->selectedModifiers, fn (array $m): bool => ! in_array($m['id'], $optionIds)));
+            $this->selectedModifiers[] = $modifier;
         } else {
             // Toggle addon modifier
             $index = array_search($modifierId, array_column($this->selectedModifiers, 'id'));
@@ -471,10 +486,44 @@ class POS extends Page
             return;
         }
 
-        // Add to cart with modifiers and notes
-        $this->addToCartWithNotes($product, $this->modifierNotes, $this->selectedModifiers);
+        $key = $this->modifierCartKey;
+
+        if ($key !== null && isset($this->cart[$key])) {
+            [$data, $total] = $this->resolveModifiers($product, $this->selectedModifiers);
+            $this->cart[$key]['unit_price'] = (float) $product->selling_price + $total;
+            $this->cart[$key]['notes'] = $this->modifierNotes !== '' ? $this->modifierNotes : null;
+            $this->cart[$key]['modifiers'] = $data;
+            $this->cart[$key]['is_variant'] = $data !== [] || $this->modifierNotes !== '';
+            $this->recalculateCartItem($key);
+            $this->dispatch('cart-updated');
+        } else {
+            $this->addToCartWithNotes($product, $this->modifierNotes, $this->selectedModifiers);
+        }
 
         $this->closeModifierModal();
+    }
+
+    /**
+     * Modifier pilihan yang benar-benar milik produk ini, beserta total tambahan harganya.
+     *
+     * @param  array<int, array{id: int|string}>  $modifiers
+     * @return array{0: list<array{id: int, name: string, price: mixed}>, 1: float}
+     */
+    protected function resolveModifiers(Product $product, array $modifiers): array
+    {
+        $total = 0.0;
+        $data = [];
+
+        foreach ($modifiers as $mod) {
+            $modifier = ProductModifier::where('product_id', $product->id)->find($mod['id']);
+
+            if ($modifier) {
+                $total += (float) ($modifier->price_adjustment ?? 0);
+                $data[] = ['id' => $modifier->id, 'name' => $modifier->name, 'price' => $modifier->price_adjustment];
+            }
+        }
+
+        return [$data, $total];
     }
 
     /*
@@ -531,22 +580,7 @@ class POS extends Page
 
         $productId = (int) $product->id;
 
-        // Calculate modifier total
-        $modifierTotal = 0;
-        $modifierData = [];
-        if (! empty($modifiers)) {
-            foreach ($modifiers as $mod) {
-                $modifier = ProductModifier::where('product_id', $product->id)->find($mod['id']);
-                if ($modifier) {
-                    $modifierTotal += (float) ($modifier->price_adjustment ?? 0);
-                    $modifierData[] = [
-                        'id' => $modifier->id,
-                        'name' => $modifier->name,
-                        'price' => $modifier->price_adjustment,
-                    ];
-                }
-            }
-        }
+        [$modifierData, $modifierTotal] = $this->resolveModifiers($product, $modifiers);
 
         $sellingPrice = (float) $product->selling_price;
         $isDuration = $product->rate_type === 'duration';
@@ -701,6 +735,13 @@ class POS extends Page
                 ->title('Produk tidak aktif')
                 ->danger()
                 ->send();
+
+            return;
+        }
+
+        // Produk bermodifier: pilih modifiernya dulu di popup, baru masuk keranjang
+        if ($product->modifiers()->exists()) {
+            $this->openModifierModal((int) $product->id);
 
             return;
         }

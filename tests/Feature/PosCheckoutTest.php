@@ -663,3 +663,43 @@ it('builds the kitchen checker from items not yet printed', function () {
     expect($items->pluck('quantity', 'product_name')->all())->toBe(['Kopi' => 2, 'Teh' => 1])
         ->and($lines)->toContain('[[TALL]]2 x Kopi', '[[TALL]]1 x Teh')->not->toContain('[[TALL]]3 x Kopi');
 });
+
+it('picks modifiers in a popup before the product enters the cart and keeps addons when an option is chosen', function () {
+    [$tenant] = posOwner();
+    $kopi = posProduct($tenant, 'Kopi', 10000);
+    $susu = $kopi->allModifiers()->create(['name' => 'Extra susu', 'type' => 'addon', 'price_adjustment' => 3000, 'is_active' => true]);
+    $panas = $kopi->allModifiers()->create(['name' => 'Panas', 'type' => 'option', 'price_adjustment' => 0, 'is_active' => true]);
+    $dingin = $kopi->allModifiers()->create(['name' => 'Dingin', 'type' => 'option', 'price_adjustment' => 0, 'is_active' => true]);
+    $pick = fn (ProductModifier $m): array => ['id' => $m->id, 'name' => $m->name, 'price' => $m->price_adjustment];
+
+    $pos = Livewire::test(POS::class)
+        ->call('addToCart', $kopi->id)
+        ->assertSet('showModifierModal', true)
+        ->assertSet('modifierProductId', $kopi->id)
+        ->assertSet('cart', [])
+        ->call('toggleModifier', $pick($susu))
+        ->call('toggleModifier', $pick($panas))
+        ->call('toggleModifier', $pick($dingin))
+        ->call('saveModifiers')
+        ->assertSet('showModifierModal', false);
+
+    $key = array_key_first($pos->get('cart'));
+    $line = $pos->get('cart')[$key];
+    expect(array_column($line['modifiers'], 'name'))->toBe(['Extra susu', 'Dingin'])
+        ->and($line['unit_price'])->toBe(13000.0);
+
+    // Tombol modifier di keranjang mengubah baris yang sama, bukan menambah baris baru
+    $pos->call('openModifierModal', $kopi->id, (string) $key)
+        ->assertSet('selectedModifiers', $line['modifiers'])
+        ->assertSet('showModifierModal', true)
+        ->call('toggleModifier', $pick($susu))
+        ->set('modifierNotes', 'tanpa gula')
+        ->call('saveModifiers');
+
+    $cart = $pos->get('cart');
+    expect($cart)->toHaveCount(1)
+        ->and(array_column($cart[$key]['modifiers'], 'name'))->toBe(['Dingin'])
+        ->and($cart[$key]['notes'])->toBe('tanpa gula')
+        ->and($cart[$key]['unit_price'])->toBe(10000.0)
+        ->and($cart[$key]['total'])->toBe(10000.0);
+});

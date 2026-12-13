@@ -319,7 +319,7 @@
                                             @endif
                                         </div>
                                         @if(!$isCompleted)
-                                            <button type="button" wire:click="openModifierModal({{ $baseProductId }})" class="shrink-0 rounded-xl p-2 text-gray-400 transition-all hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-gray-700">
+                                            <button type="button" wire:click="openModifierModal({{ $baseProductId }}, '{{ $productId }}')" class="shrink-0 rounded-xl p-2 text-gray-400 transition-all hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-gray-700">
                                                 <x-heroicon-o-adjustments-horizontal class="h-4 w-4" />
                                             </button>
                                         @endif
