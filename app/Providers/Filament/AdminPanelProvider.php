@@ -78,6 +78,7 @@ class AdminPanelProvider extends PanelProvider
 
             // Pil pemberitahuan operasional di kiri avatar
             ->renderHook(PanelsRenderHook::USER_MENU_BEFORE, fn (): string => Blade::render("@livewire('ops-alerts')"))
+            ->renderHook(PanelsRenderHook::USER_MENU_BEFORE, fn (): string => view('partials.plan-badge')->render())
 
             ->navigationGroups(['Penjualan', 'Produk & Stok', 'Laporan', 'Pengaturan'])
 
