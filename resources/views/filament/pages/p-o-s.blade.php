@@ -1415,7 +1415,11 @@
         printChecker(data) {
             const p = window.KasiraPrinter;
             if (p && p.connected() && data.checker) { p.print(data.checker[p.width() === 48 ? 'w48' : 'w32'] ?? data.checker.w32, {}).catch(() => {}); return; }
-            if (data.checkerUrl) window.open(data.checkerUrl + '?size=' + (p && p.width() === 48 ? 80 : 58), '_blank', 'width=420,height=720');
+            if (! data.checkerUrl) return;
+            // iframe tersembunyi, bukan window.open: dipicu tanpa klik, jadi jendela baru akan kena pop-up blocker
+            let f = document.getElementById('kasira-checker-frame');
+            if (! f) { f = document.createElement('iframe'); f.id = 'kasira-checker-frame'; f.title = 'Checker'; f.style.cssText = 'position:absolute;width:0;height:0;border:0'; document.body.appendChild(f); }
+            f.src = data.checkerUrl + '?size=' + (p && p.width() === 48 ? 80 : 58) + '&t=' + Date.now();
         }
     }" x-on:payment-success.window="openPopup($event.detail)" x-on:bill-saved.window="printChecker($event.detail)">
         <div x-show="show" x-cloak x-transition.opacity class="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
