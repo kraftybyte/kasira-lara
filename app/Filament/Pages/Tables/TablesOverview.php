@@ -451,9 +451,6 @@ class TablesOverview extends Page
                 ->success()
                 ->send();
 
-            // Dispatch browser event to reload page
-            $this->dispatch('reload-page');
-
         } catch (QueryException $e) {
             // Handle lock timeout or deadlock
             if (str_contains($e->getMessage(), 'Deadlock') || str_contains($e->getMessage(), 'Lock wait')) {

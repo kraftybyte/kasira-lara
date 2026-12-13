@@ -55,7 +55,7 @@
         @endif
         {{-- Chrome Android: getDevices() masih di balik flag; halaman web tidak bisa membuka chrome://, jadi alamatnya disalin untuk ditempel di bilah alamat --}}
         <div x-show="navigator.bluetooth && ! navigator.bluetooth.getDevices" x-cloak class="mt-3 rounded-lg bg-amber-50 p-2.5 text-xs text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">
-            <p>Supaya printer tersambung sendiri saat halaman dibuka, aktifkan satu pengaturan Chrome: salin alamat ini, tempel di bilah alamat Chrome, pilih <b>Enabled</b>, lalu mulai ulang Chrome.</p>
+            <p>Sekali saja per tablet, supaya printer tersambung sendiri saat aplikasi dibuka ulang: salin alamat ini, tempel di bilah alamat Chrome, pilih <b>Enabled</b>, mulai ulang Chrome. Chrome tidak mengizinkan aplikasi web mengubahnya sendiri.</p>
             <button type="button" @click="navigator.clipboard.writeText('chrome://flags/#enable-web-bluetooth-new-permissions-backend').then(() => copied = true)" class="btn btn-secondary btn-sm mt-2 w-full" x-text="copied ? 'Tersalin, tempel di bilah alamat Chrome' : 'Salin alamat pengaturan'"></button>
         </div>
         <label class="mt-3 flex cursor-pointer items-start gap-2 text-xs text-gray-700 dark:text-gray-300">

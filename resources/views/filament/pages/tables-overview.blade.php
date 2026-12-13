@@ -1,6 +1,4 @@
-<x-filament-panels::page
-    x-on:reload-page.window="window.location.reload()"
->
+<x-filament-panels::page>
 
     @php
         $tenant = filament()->getTenant();

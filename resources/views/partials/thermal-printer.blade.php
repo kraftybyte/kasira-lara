@@ -2,9 +2,11 @@
      $slot = slot untuk printer yang dihubungkan sebelum ada slot: 'receipt' di POS, 'checker' di halaman dapur. --}}
 @once
 <script>
-    window.KasiraPrinter = {
+    // Dibuat sekali per sesi: di mode SPA skrip ini dijalankan lagi tiap pindah halaman, dan objek yang sudah tersambung tidak boleh ditimpa
+    if (! window.KasiraPrinter) window.KasiraPrinter = {
         slots: { receipt: { usb: null, usbOut: null, ble: null, bleChar: null, name: null }, checker: { usb: null, usbOut: null, ble: null, bleChar: null, name: null } },
-        defaultSlot: '{{ $slot ?? 'receipt' }}',
+        timers: {},
+        defaultSlot: 'receipt',
         usbFilters: [{ classCode: 7 }, { vendorId: 0x04b8 }, { vendorId: 0x0483 }, { vendorId: 0x0416 }, { vendorId: 0x1fc9 }, { vendorId: 0x28e9 }, { vendorId: 0x0dd4 }, { vendorId: 0x1504 }, { vendorId: 0x0fe6 }, { vendorId: 0x6868 }],
         bleServices: ['000018f0-0000-1000-8000-00805f9b34fb', '0000ff00-0000-1000-8000-00805f9b34fb', '49535343-fe7d-4ae5-8fa9-9fafd205e455', 'e7810a71-73ae-499d-8c15-faa9aef0c3f2', '0000fff0-0000-1000-8000-00805f9b34fb', '0000ffe0-0000-1000-8000-00805f9b34fb', '0000ae30-0000-1000-8000-00805f9b34fb'],
         // Lebar kertas per slot; kunci lama kasira.printer.width tetap dipakai slot struk
@@ -24,9 +26,10 @@
         // Printer putus (dimatikan, tidur, menjauh): coba sambung lagi dengan jeda membesar, tanpa pemilih perangkat. attempt >= 12 = sekali coba saja
         async reconnect(slot, attempt = 0) {
             const s = this.slots[slot];
+            clearTimeout(this.timers[slot]);
             if (! s.ble || s.bleChar) return !! s.bleChar;
             try { if (await this.openBle(s.ble, slot)) return true; } catch (e) {}
-            if (attempt < 12 && this.slots[slot].ble && ! this.slots[slot].bleChar) setTimeout(() => this.reconnect(slot, attempt + 1), Math.min(60000, 3000 * 2 ** attempt));
+            if (attempt < 12 && this.slots[slot].ble && ! this.slots[slot].bleChar) this.timers[slot] = setTimeout(() => this.reconnect(slot, attempt + 1), Math.min(60000, 3000 * 2 ** attempt));
             return false;
         },
         async pairUsb(slot = 'receipt') {
@@ -123,9 +126,14 @@
             throw new Error('Printer tidak terhubung');
         },
     };
+    if (! window.KasiraPrinter.booted) {
+        window.KasiraPrinter.booted = true;
+        // Tablet kembali dari layar mati: printer yang sempat putus dicoba lagi
+        document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') for (const slot of ['receipt', 'checker']) window.KasiraPrinter.reconnect(slot, 99); });
+    }
+    // Tiap halaman: slot bawaan halaman ini, lalu sambungkan printer yang belum tersambung (yang sudah tersambung dilewati)
+    window.KasiraPrinter.defaultSlot = '{{ $slot ?? 'receipt' }}';
     const kasiraPrinterBoot = () => window.KasiraPrinter.autoConnect();
     document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', kasiraPrinterBoot) : kasiraPrinterBoot();
-    // Tablet kembali dari layar mati: printer yang sempat putus dicoba lagi
-    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') for (const slot of ['receipt', 'checker']) window.KasiraPrinter.reconnect(slot, 99); });
 </script>
 @endonce

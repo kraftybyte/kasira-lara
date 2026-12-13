@@ -57,6 +57,8 @@ class AdminPanelProvider extends PanelProvider
             ->viteTheme('resources/css/filament/admin/theme.css')
 
             ->login(BaseLogin::class)
+            // SPA: pindah halaman tanpa muat ulang penuh, supaya koneksi printer Bluetooth (di window.KasiraPrinter) tidak putus
+            ->spa()
 
             // Branding - use app logo if available
             ->brandName($brandName ?? 'Kasira')
