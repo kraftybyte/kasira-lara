@@ -19,7 +19,15 @@
         remember(d, slot) { const m = JSON.parse(localStorage.getItem('kasira.printer.slots') || '{}'); m[this.key(d)] = slot; localStorage.setItem('kasira.printer.slots', JSON.stringify(m)); },
         async autoConnect() {
             try { if (navigator.usb) { for (const d of await navigator.usb.getDevices()) { const s = this.slotOf(d); if (! this.connected(s)) await this.openUsb(d, s); } } } catch (e) {}
-            try { if (navigator.bluetooth && navigator.bluetooth.getDevices) { for (const d of await navigator.bluetooth.getDevices()) { const s = this.slotOf(d); try { if (! this.connected(s)) await this.openBle(d, s); } catch (e) {} } } } catch (e) {}
+            try { if (navigator.bluetooth && navigator.bluetooth.getDevices) { for (const d of await navigator.bluetooth.getDevices()) { const s = this.slotOf(d); if (this.connected(s)) continue; try { await this.openBle(d, s); } catch (e) { this.slots[s].ble = d; this.slots[s].name = d.name || 'Printer Bluetooth'; this.reconnect(s, 0); } } } } catch (e) {}
+        },
+        // Printer putus (dimatikan, tidur, menjauh): coba sambung lagi dengan jeda membesar, tanpa pemilih perangkat. attempt >= 12 = sekali coba saja
+        async reconnect(slot, attempt = 0) {
+            const s = this.slots[slot];
+            if (! s.ble || s.bleChar) return !! s.bleChar;
+            try { if (await this.openBle(s.ble, slot)) return true; } catch (e) {}
+            if (attempt < 12 && this.slots[slot].ble && ! this.slots[slot].bleChar) setTimeout(() => this.reconnect(slot, attempt + 1), Math.min(60000, 3000 * 2 ** attempt));
+            return false;
         },
         async pairUsb(slot = 'receipt') {
             if (!navigator.usb) throw new Error('Browser ini tidak mendukung WebUSB. Pakai Chrome atau Edge.');
@@ -63,7 +71,7 @@
                 if (!c) continue;
                 const slotState = this.slots[slot];
                 slotState.ble = d; slotState.bleChar = c; slotState.name = label;
-                d.addEventListener('gattserverdisconnected', () => { if (this.slots[slot].ble === d) this.reset(slot); });
+                d.addEventListener('gattserverdisconnected', () => { if (this.slots[slot].ble === d) { this.reset(slot, true); this.reconnect(slot, 0); } });
                 this.notify(); return true;
             }
             try { d.gatt.disconnect(); } catch (e) {}
@@ -75,7 +83,9 @@
             try { s.ble && s.ble.gatt.disconnect(); } catch (e) {}
             this.reset(slot);
         },
-        reset(slot) { this.slots[slot] = { usb: null, usbOut: null, ble: null, bleChar: null, name: null }; this.notify(); },
+        // keepDevice: printer Bluetooth yang putus tetap diingat supaya bisa disambung ulang tanpa pemilih
+        reset(slot, keepDevice = false) { const s = this.slots[slot]; this.slots[slot] = { usb: null, usbOut: null, ble: keepDevice ? s.ble : null, bleChar: null, name: keepDevice ? s.name : null }; this.notify(); },
+        known(slot) { const s = this.slots[slot]; return !! (s.ble || s.usb); },
         notify() { window.dispatchEvent(new CustomEvent('printer-changed')); },
         bytes(lines, opts) {
             const enc = new TextEncoder();
@@ -97,7 +107,9 @@
         // opts.slot: 'receipt' (bawaan) atau 'checker'; checker jatuh ke printer struk kalau printer checker belum ada
         async print(lines, opts) {
             opts = opts || {};
-            const s = this.slots[this.slotFor(opts.slot || 'receipt')];
+            const slot = this.slotFor(opts.slot || 'receipt');
+            if (! this.connected(slot) && this.slots[slot].ble) await this.reconnect(slot, 99);
+            const s = this.slots[slot];
             const data = this.bytes(lines, opts);
             if (s.usbOut) { await s.usb.transferOut(s.usbOut, data); return true; }
             if (s.bleChar) {
@@ -113,5 +125,7 @@
     };
     const kasiraPrinterBoot = () => window.KasiraPrinter.autoConnect();
     document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', kasiraPrinterBoot) : kasiraPrinterBoot();
+    // Tablet kembali dari layar mati: printer yang sempat putus dicoba lagi
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') for (const slot of ['receipt', 'checker']) window.KasiraPrinter.reconnect(slot, 99); });
 </script>
 @endonce

@@ -1478,8 +1478,8 @@
 
         {{-- Checker dapur tanpa printer: pratinjau halaman checker, cetak lewat tombol (klik, jadi tidak kena pop-up blocker) --}}
         <div x-show="checker.show" x-cloak x-transition.opacity class="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4" x-on:keydown.escape.window="checker.show = false">
-            <div class="w-full max-w-sm overflow-hidden rounded-3xl bg-white shadow-xl dark:bg-gray-900">
-                <div class="relative px-8 pb-8 pt-8 text-center gradient-bg-soft">
+            <div x-show="checker.show" x-transition:enter="transition ease-out duration-200" x-transition:enter-start="scale-95 opacity-0" x-transition:enter-end="scale-100 opacity-100" class="w-full max-w-sm overflow-hidden rounded-3xl bg-white shadow-xl dark:bg-gray-900">
+                <div class="relative px-8 pb-10 pt-8 text-center gradient-bg-soft">
                     <button type="button" @click="checker.show = false" class="absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-lg text-gray-500 transition-colors hover:bg-white/60 hover:text-gray-900" aria-label="Tutup">
                         <x-heroicon-o-x-mark class="h-5 w-5" />
                     </button>
@@ -1487,10 +1487,11 @@
                         <x-heroicon-o-printer class="h-8 w-8" />
                     </div>
                     <h2 class="mt-5 text-xl font-bold text-gray-900 dark:text-white">Bill disimpan</h2>
-                    <p class="mt-2 text-sm leading-relaxed text-gray-500">Printer checker belum tersambung.<br>Cetak checker dapur dari sini.</p>
+                    <p class="mt-3 text-sm leading-relaxed text-gray-500">Printer checker belum tersambung.<br>Cetak checker dapur dari sini.</p>
                 </div>
                 <div class="mx-5 mt-6 rounded-2xl border border-gray-200 bg-gray-50 p-3 dark:border-gray-700 dark:bg-gray-800">
-                    <iframe x-ref="checkerFrame" :srcdoc="checker.show ? checker.html : ''" title="Checker dapur" class="h-64 w-full rounded-xl bg-white"></iframe>
+                    {{-- Tinggi iframe mengikuti isi checker (srcdoc seasal, jadi dokumennya bisa dibaca), maksimal 60% layar lalu bergulir --}}
+                    <iframe x-ref="checkerFrame" :srcdoc="checker.show ? checker.html : ''" title="Checker dapur" class="w-full rounded-xl bg-white" style="height: 6rem" @load="$el.style.height = Math.min(($el.contentDocument?.body?.scrollHeight || 96) + 8, window.innerHeight * 0.6) + 'px'"></iframe>
                 </div>
                 <div class="flex gap-3 px-5 pb-5 pt-6">
                     <button type="button" @click="checker.show = false" class="flex-1 rounded-xl border border-gray-200 bg-white py-3 text-sm font-semibold text-gray-700 transition-colors hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700">Tutup</button>

@@ -10,7 +10,8 @@
         auto: (localStorage.getItem('{{ $autoKey }}') ?? '{{ $mode === 'kitchen' ? '1' : '0' }}') === '1',
         toggleAuto() { this.auto = ! this.auto; localStorage.setItem('{{ $autoKey }}', this.auto ? '1' : '0'); },
         init() { this.sync(); window.addEventListener('printer-changed', () => this.sync()); },
-        sync() { const p = window.KasiraPrinter; this.st = Object.fromEntries(['receipt', 'checker'].map(s => [s, { connected: !!(p && p.connected(s)), name: p ? p.slots[s].name : null, width: p ? p.width(s) : 32 }])); },
+        sync() { const p = window.KasiraPrinter; this.st = Object.fromEntries(['receipt', 'checker'].map(s => [s, { connected: !!(p && p.connected(s)), known: !!(p && p.known(s)), name: p ? p.slots[s].name : null, width: p ? p.width(s) : 32 }])); },
+        async reconnect(slot) { this.error = null; this.busy = slot; try { if (! await window.KasiraPrinter.reconnect(slot, 99)) this.error = 'Printer belum menjawab. Pastikan printer menyala dan dekat, lalu coba lagi.'; } finally { this.busy = null; } },
         any() { return Object.keys(this.labels).some(s => this.st[s]?.connected); },
         title() { return Object.keys(this.labels).map(s => this.labels[s] + ': ' + (this.st[s]?.connected ? this.st[s].name : 'belum terhubung')).join(' · '); },
         async pair(slot, kind) { this.error = null; this.busy = slot; try { const ok = kind === 'usb' ? await window.KasiraPrinter.pairUsb(slot) : await window.KasiraPrinter.pairBle(slot); if (!ok) this.error = 'Printer tidak bisa dibuka. Di Windows, printer USB biasanya dipegang driver bawaan: pakai Bluetooth, atau ganti drivernya ke WinUSB.'; } catch (e) { this.error = e.message; } finally { this.busy = null; } },
@@ -31,9 +32,10 @@
             <div @class(['mt-4 border-t border-gray-100 pt-4 dark:border-gray-700' => ! $loop->first])>
                 <p class="flex items-center gap-2 font-semibold" :class="st.{{ $slot }}?.connected ? 'text-emerald-600 dark:text-emerald-400' : 'text-gray-900 dark:text-white'">
                     <span class="h-2.5 w-2.5 shrink-0 rounded-full" :class="busy === '{{ $slot }}' ? 'animate-pulse bg-amber-500' : st.{{ $slot }}?.connected ? 'bg-emerald-500' : 'bg-red-500'"></span>
-                    <span x-text="busy === '{{ $slot }}' ? 'Menghubungkan…' : st.{{ $slot }}?.connected ? '{{ $label }}: ' + st.{{ $slot }}.name : '{{ $label }} belum terhubung'"></span>
+                    <span x-text="busy === '{{ $slot }}' ? 'Menghubungkan…' : st.{{ $slot }}?.connected ? '{{ $label }}: ' + st.{{ $slot }}.name : st.{{ $slot }}?.known ? '{{ $label }} ' + st.{{ $slot }}.name + ' terputus' : '{{ $label }} belum terhubung'"></span>
                 </p>
                 <div class="mt-2 flex gap-2">
+                    <button type="button" x-show="st.{{ $slot }}?.known && ! st.{{ $slot }}?.connected" x-cloak @click="reconnect('{{ $slot }}')" :disabled="busy" class="btn btn-primary btn-sm flex-1 disabled:opacity-50">Sambung ulang</button>
                     <button type="button" @click="pair('{{ $slot }}', 'usb')" :disabled="busy" class="btn btn-secondary btn-sm flex-1 disabled:opacity-50">Hubungkan USB</button>
                     <button type="button" @click="pair('{{ $slot }}', 'ble')" :disabled="busy" class="btn btn-secondary btn-sm flex-1 disabled:opacity-50">Hubungkan Bluetooth</button>
                 </div>
@@ -50,6 +52,8 @@
         @endforeach
         <p class="mt-3 text-xs text-gray-500 dark:text-gray-400">{{ $mode === 'kitchen' ? 'Checker dapur dicetak langsung ke printer di dapur.' : 'Struk ke printer struk. Checker dapur ke printer checker, atau ke printer struk kalau belum ada.' }} Printer yang pernah dihubungkan tersambung lagi otomatis saat halaman dibuka.</p>
         <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">Bluetooth: hanya printer BLE lewat Chrome/Edge di Android atau laptop. Printer Bluetooth klasik (SPP) dan iPhone/iPad: cetak lewat dialog browser.</p>
+        {{-- Chrome Android: getDevices() masih di balik flag, tanpa itu printer harus dipilih lagi tiap halaman dimuat --}}
+        <p x-show="navigator.bluetooth && ! navigator.bluetooth.getDevices" x-cloak class="mt-2 text-xs text-amber-700 dark:text-amber-400">Supaya printer Bluetooth tersambung sendiri saat halaman dibuka: di Chrome buka <span class="font-mono">chrome://flags/#enable-web-bluetooth-new-permissions-backend</span>, pilih Enabled, lalu mulai ulang Chrome.</p>
         <label class="mt-3 flex cursor-pointer items-start gap-2 text-xs text-gray-700 dark:text-gray-300">
             <input type="checkbox" :checked="auto" @change="toggleAuto()" class="mt-0.5 h-4 w-4 rounded border-gray-300 text-primary-600">
             <span>{{ $mode === 'kitchen' ? 'Cetak checker otomatis saat pesanan baru masuk' : 'Cetak checker dapur juga setelah struk' }}</span>

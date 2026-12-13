@@ -24,13 +24,15 @@
                         <div class="flex items-center justify-center w-10 h-10 rounded-xl bg-white/20 text-white">
                             @if($selectedTableId)
                                 <x-heroicon-o-archive-box class="w-5 h-5"/>
+                            @elseif($selectedBillId)
+                                <x-heroicon-o-user class="w-5 h-5"/>
                             @else
                                 <x-heroicon-o-list-bullet class="w-5 h-5"/>
                             @endif
                         </div>
                         <div>
                             <h3 class="text-base font-bold text-white">
-                                {{ $selectedTableId ? 'Meja ' . $selectedTableName : 'Semua Pesanan' }}
+                                {{ $selectedTableId ? 'Meja ' . $selectedTableName : ($selectedTableName ?? 'Semua Pesanan') }}
                             </h3>
                             <p class="text-xs text-red-100">{{ count($orders) }} pesanan</p>
                         </div>

@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Filament\Pages\Tables\TablesOverview;
+use App\Livewire\OrderDetailsModal;
 use App\Models\Sale;
 use App\Models\SaleItem;
 use App\Models\Table;
@@ -109,6 +110,14 @@ test('a bill saved under a buyer name shows as a temporary table until it is pai
     Filament::setTenant($this->tenant);
     $open = Sale::create(['tenant_id' => $this->tenant->id, 'invoice_number' => 'INV-NAMA-1', 'status' => 'open', 'customer_name' => 'Budi', 'grand_total' => 25000]);
     Sale::create(['tenant_id' => $this->tenant->id, 'invoice_number' => 'INV-NAMA-2', 'status' => 'completed', 'payment_status' => 'paid', 'customer_name' => 'Sari', 'grand_total' => 10000]);
+
+    SaleItem::create(['sale_id' => $open->id, 'product_name' => 'Kopi Susu', 'quantity' => 2, 'unit_price' => 12500, 'subtotal' => 25000, 'total' => 25000]);
+
+    Livewire::test(OrderDetailsModal::class)
+        ->dispatch('showBillDetails', saleId: $open->id)
+        ->assertSet('isOpen', true)
+        ->assertSee('Budi')
+        ->assertSee('Kopi Susu');
 
     Livewire::test(TablesOverview::class)
         ->assertSee('Budi')

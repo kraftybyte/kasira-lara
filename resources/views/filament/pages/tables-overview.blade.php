@@ -291,10 +291,13 @@
                 </div>
                 <div class="p-4">
                     <div class="flex gap-2">
+                        <button type="button" wire:click="$dispatch('showBillDetails', { saleId: {{ $bill->id }} })" class="btn btn-secondary btn-sm min-w-[5rem] flex-1">
+                            <x-heroicon-o-eye class="h-4 w-4" />
+                            <span class="hidden sm:inline">Lihat</span>
+                        </button>
                         <a href="{{ url('/admin/' . filament()->getTenant()?->slug . '/pos?bill=' . $bill->id) }}"
-                            class="btn btn-primary btn-sm flex-1">
+                            class="btn btn-primary btn-sm">
                             <x-heroicon-o-plus class="h-4 w-4" />
-                            <span class="hidden sm:inline">Buka</span>
                         </a>
                         <button wire:click="closeBill({{ $bill->id }})"
                             wire:confirm="Tutup bill {{ $bill->customer_name }}? Pesanan yang belum dibayar ikut ditutup."

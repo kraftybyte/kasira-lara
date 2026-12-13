@@ -18,6 +18,9 @@ class OrderDetailsModal extends Component
     public ?string $selectedTableName = null;
 
     #[Locked]
+    public ?int $selectedBillId = null;
+
+    #[Locked]
     public ?int $selectedTenantId = null;
 
     #[Locked]
@@ -30,7 +33,30 @@ class OrderDetailsModal extends Component
     protected $listeners = [
         'showOrderDetails' => 'openModal',
         'showAllOrders' => 'openAllOrdersModal',
+        'showBillDetails' => 'openBillModal',
     ];
+
+    /**
+     * Bill atas nama (tanpa meja) dari halaman Meja: rincian satu bill, tampilannya sama seperti pesanan meja.
+     */
+    public function openBillModal(int $saleId): void
+    {
+        $tenant = Filament::getTenant();
+        $sale = $tenant ? Sale::query()->where('tenant_id', (int) $tenant->getKey())->whereNull('table_id')->whereNull('closed_at')->find($saleId) : null;
+
+        if (! $sale) {
+            return;
+        }
+
+        $this->selectedTableId = null;
+        $this->selectedBillId = $sale->id;
+        $this->selectedTableName = $sale->customer_name ?: $sale->invoice_number;
+        $this->selectedTenantId = (int) $tenant->getKey();
+        $this->selectedTenantSlug = (string) $tenant->getRouteKey();
+
+        $this->loadOrders();
+        $this->isOpen = true;
+    }
 
     public function openAllOrdersModal()
     {
@@ -68,6 +94,7 @@ class OrderDetailsModal extends Component
     {
         $this->isOpen = false;
         $this->selectedTableId = null;
+        $this->selectedBillId = null;
         $this->selectedTableName = null;
         $this->selectedTenantId = null;
         $this->selectedTenantSlug = null;
@@ -77,6 +104,19 @@ class OrderDetailsModal extends Component
 
     public function loadOrders()
     {
+        if ($this->selectedBillId) {
+            $sale = Sale::query()->where('tenant_id', $this->selectedTenantId)->with(['items.product', 'table'])->find($this->selectedBillId);
+            $this->orders = $sale ? [[
+                'table_id' => 'no_table',
+                'table_name' => $this->selectedTableName,
+                'count' => 1,
+                'total' => (float) $sale->grand_total,
+                'orders' => [$this->mapSaleToArray($sale)],
+            ]] : [];
+
+            return;
+        }
+
         if (! $this->selectedTableId) {
             // Load ALL orders grouped by table (for "Semua Pesanan")
             $this->loadAllOrders();
@@ -186,7 +226,7 @@ class OrderDetailsModal extends Component
             'served_at' => $sale->served_at?->toIso8601String(),
             'created_at' => $sale->created_at?->toIso8601String(),
             'has_duration' => $hasDuration,
-            'table_name' => $sale->table?->name ?? 'Tanpa Meja',
+            'table_name' => $sale->table?->name ?? ($sale->customer_name ?: 'Tanpa Meja'),
             'items' => $sale->items->map(function ($item) {
                 return [
                     'id' => $item->id,
