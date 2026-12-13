@@ -1413,14 +1413,18 @@
         },
         skip() { if (this.timer) clearInterval(this.timer), this.timer = null; this.show = false; },
         // Checker dapur saat bill disimpan: printer tersambung langsung cetak; kalau tidak, popup pratinjau dengan tombol Cetak
-        checker: { show: false, html: '' },
+        checker: { show: false, html: '', lines: [], cols: 32 },
         printChecker(data) {
             const p = window.KasiraPrinter, ck = p ? p.slotFor('checker') : 'checker';
             if (p && p.connected(ck) && data.checker) { p.print(data.checker[p.width(ck) === 48 ? 'w48' : 'w32'] ?? data.checker.w32, { slot: 'checker' }).catch(() => {}); return; }
             if (! data.checkerHtml) return;
-            this.checker = { show: true, html: data.checkerHtml[p && p.width('checker') === 48 ? 80 : 58] };
+            const wide = !! (p && p.width('checker') === 48);
+            this.checker = { show: true, cols: wide ? 48 : 32, lines: data.checker[wide ? 'w48' : 'w32'], html: data.checkerHtml[wide ? 80 : 58] };
         },
-        printCheckerFrame() { try { this.$refs.checkerFrame.contentWindow.print(); } catch (e) {} }
+        // Cetak lewat iframe tersembunyi (lebar kertas dari HTML checker server); dokumen dicetak begitu selesai dimuat
+        printCheckerFrame() { this.$refs.checkerFrame.srcdoc = this.checker.html + '<!-- ' + Date.now() + ' -->'; },
+        tickLine(line) { return line.replace(/^\[\[(BIG|TALL)\]\]/, '') || ' '; },
+        tickClass(line) { return line.startsWith('[[BIG]]') ? 'text-[2em] font-bold leading-tight' : line.startsWith('[[TALL]]') ? 'font-bold' : ''; }
     }" x-on:payment-success.window="openPopup($event.detail)" x-on:bill-saved.window="printChecker($event.detail)">
         <div x-show="show" x-cloak x-transition.opacity class="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
             <div x-show="show" x-transition:enter="transition ease-out duration-200" x-transition:enter-start="scale-95 opacity-0" x-transition:enter-end="scale-100 opacity-100" class="w-full max-w-sm overflow-hidden rounded-3xl bg-white shadow-xl dark:bg-gray-900">
@@ -1489,10 +1493,15 @@
                     <h2 class="mt-5 text-xl font-bold text-gray-900 dark:text-white">Bill disimpan</h2>
                     <p class="mt-3 text-sm leading-relaxed text-gray-500">Printer checker belum tersambung.<br>Cetak checker dapur dari sini.</p>
                 </div>
-                <div class="mx-5 mt-6 rounded-2xl border border-gray-200 bg-gray-50 p-3 dark:border-gray-700 dark:bg-gray-800">
-                    {{-- Tinggi iframe mengikuti isi checker (srcdoc seasal, jadi dokumennya bisa dibaca), maksimal 60% layar lalu bergulir --}}
-                    <iframe x-ref="checkerFrame" :srcdoc="checker.show ? checker.html : ''" title="Checker dapur" class="w-full rounded-xl bg-white" style="height: 6rem" @load="$el.style.height = Math.min(($el.contentDocument?.body?.scrollHeight || 96) + 8, window.innerHeight * 0.6) + 'px'"></iframe>
+                {{-- Pratinjau = baris teks yang sama dengan yang dikirim ke printer; 58 mm = 32 kolom, 80 mm = 48 kolom --}}
+                <div class="mx-5 mt-6 max-h-[50vh] overflow-y-auto rounded-2xl border border-gray-200 bg-gray-50 p-3 dark:border-gray-700 dark:bg-gray-800">
+                    <div class="mx-auto w-fit rounded-xl bg-white px-4 py-3 text-left font-mono leading-[1.35] text-gray-900 shadow-sm" :class="checker.cols === 48 ? 'text-[9.5px]' : 'text-[11px]'">
+                        <template x-for="(line, i) in checker.lines" :key="i">
+                            <div class="whitespace-pre" :class="tickClass(line)" x-text="tickLine(line)"></div>
+                        </template>
+                    </div>
                 </div>
+                <iframe x-ref="checkerFrame" title="Cetak checker" style="position:absolute;width:0;height:0;border:0" @load="$el.srcdoc && $el.contentWindow.print()"></iframe>
                 <div class="flex gap-3 px-5 pb-5 pt-6">
                     <button type="button" @click="checker.show = false" class="flex-1 rounded-xl border border-gray-200 bg-white py-3 text-sm font-semibold text-gray-700 transition-colors hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700">Tutup</button>
                     <button type="button" @click="printCheckerFrame()" class="flex flex-1 items-center justify-center gap-2 rounded-xl py-3 text-sm font-semibold text-white transition-transform hover:-translate-y-0.5 gradient-bg-shadow">
