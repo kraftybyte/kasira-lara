@@ -2,6 +2,7 @@
 
 use App\Filament\Pages\Dashboard;
 use App\Filament\Pages\POS;
+use App\Filament\Pages\Reports\SalesReport;
 use App\Filament\Resources\Sales\Pages\ViewSale;
 use App\Models\Category;
 use App\Models\Customer;
@@ -730,4 +731,24 @@ it('picks modifiers in a popup before the product enters the cart and keeps addo
         ->and($cart[$key]['notes'])->toBe('tanpa gula')
         ->and($cart[$key]['unit_price'])->toBe(10000.0)
         ->and($cart[$key]['total'])->toBe(10000.0);
+});
+
+it('deducts and restores the ingredient linked to a sold modifier and counts it in the ingredient usage report', function () {
+    [$tenant, $user] = posOwner();
+    $kopi = posProduct($tenant, 'Kopi', 15000);
+    $susu = Ingredient::create(['tenant_id' => $tenant->id, 'name' => 'Susu', 'unit' => 'ml', 'stock' => 1000, 'minimum_stock' => 100, 'cost_price' => 0, 'is_active' => true]);
+    $extra = ProductModifier::create(['product_id' => $kopi->id, 'name' => 'Extra susu', 'type' => 'addon', 'price_adjustment' => 3000, 'is_active' => true, 'ingredient_id' => $susu->id, 'ingredient_quantity' => 30]);
+
+    Livewire::test(POS::class)
+        ->call('addToCartWithNotes', $kopi, null, [['id' => $extra->id]])
+        ->call('addToCartWithNotes', $kopi, null, [['id' => $extra->id]])
+        ->set('paidAmount', 36000)
+        ->call('processPayment');
+
+    expect((float) $susu->fresh()->stock)->toBe(940.0)
+        ->and(Livewire::test(SalesReport::class)->instance()->ingredientUsage->first()['quantity'])->toBe(60.0);
+
+    app(SaleCancellationService::class)->cancel(Sale::firstOrFail(), $user->id, 'salah input');
+
+    expect((float) $susu->fresh()->stock)->toBe(1000.0);
 });

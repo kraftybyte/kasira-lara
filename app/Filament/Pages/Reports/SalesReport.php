@@ -336,6 +336,21 @@ class SalesReport extends Page
             }
         }
 
+        // Bahan dari modifier yang terjual (mis. extra susu), takaran × qty baris
+        $modifierRows = DB::table('sale_item_modifiers')
+            ->join('sale_items', 'sale_items.id', '=', 'sale_item_modifiers.sale_item_id')
+            ->join('product_modifiers', 'product_modifiers.id', '=', 'sale_item_modifiers.product_modifier_id')
+            ->join('ingredients', 'ingredients.id', '=', 'product_modifiers.ingredient_id')
+            ->whereIn('sale_items.sale_id', $this->salesQuery()->select('id'))
+            ->groupBy('ingredients.id', 'ingredients.name', 'ingredients.unit', 'ingredients.stock')
+            ->selectRaw('ingredients.name, ingredients.unit, ingredients.stock, SUM(product_modifiers.ingredient_quantity * sale_items.quantity) AS used')
+            ->get();
+
+        foreach ($modifierRows as $row) {
+            $usage[$row->name] ??= ['name' => $row->name, 'unit' => $row->unit, 'quantity' => 0.0, 'stock' => (float) $row->stock];
+            $usage[$row->name]['quantity'] += (float) $row->used;
+        }
+
         // Sort by quantity used
         uasort($usage, fn ($a, $b) => $b['quantity'] <=> $a['quantity']);
 

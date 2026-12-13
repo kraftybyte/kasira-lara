@@ -57,6 +57,27 @@ class SaleItem extends Model
         return $this->hasMany(SaleItemModifier::class);
     }
 
+    /**
+     * Bahan baku dari modifier baris ini untuk seluruh qty baris: [ingredient_id => jumlah].
+     * Modifier yang sudah dihapus dari menu tidak dihitung (product_modifier_id-nya null).
+     *
+     * @return array<int, float>
+     */
+    public function modifierIngredientUsage(): array
+    {
+        $ids = $this->modifiers->pluck('product_modifier_id')->filter()->all();
+        $usage = [];
+
+        foreach ($ids === [] ? [] : ProductModifier::query()->whereIn('id', $ids)->whereNotNull('ingredient_id')->get() as $modifier) {
+            if ((float) $modifier->ingredient_quantity > 0) {
+                $id = (int) $modifier->ingredient_id;
+                $usage[$id] = ($usage[$id] ?? 0.0) + (float) $modifier->ingredient_quantity * (float) $this->quantity;
+            }
+        }
+
+        return $usage;
+    }
+
     public function getModifiersTotalAttribute(): float
     {
         return (float) $this->modifiers->sum('price');

@@ -12,6 +12,8 @@ class ProductModifier extends Model
         'name',
         'type',
         'price_adjustment',
+        'ingredient_id',
+        'ingredient_quantity',
         'is_active',
         'sort_order',
     ];
@@ -20,9 +22,16 @@ class ProductModifier extends Model
     {
         return [
             'price_adjustment' => 'decimal:2',
+            'ingredient_quantity' => 'decimal:3',
             'is_active' => 'boolean',
             'sort_order' => 'integer',
         ];
+    }
+
+    /** @return BelongsTo<Ingredient, $this> */
+    public function ingredient(): BelongsTo
+    {
+        return $this->belongsTo(Ingredient::class);
     }
 
     public function product(): BelongsTo

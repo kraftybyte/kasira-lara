@@ -338,6 +338,10 @@ class Sale extends Model
             }
 
             foreach ($sale->items as $item) {
+                foreach ($item->modifierIngredientUsage() as $ingredientId => $used) {
+                    Ingredient::query()->whereKey($ingredientId)->decrement('stock', $used);
+                }
+
                 $product = $item->product_id ? Product::query()->whereKey($item->product_id)->lockForUpdate()->first() : null;
 
                 if (! $product || $product->rate_type === 'duration') {

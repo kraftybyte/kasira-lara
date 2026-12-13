@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Ingredient;
 use App\Models\Product;
 use App\Models\Sale;
 use Illuminate\Support\Facades\DB;
@@ -86,6 +87,9 @@ class SaleCancellationService
 
             // Stok hanya dikembalikan kalau memang pernah dipotong (stock_deducted_at).
             foreach ($sale->stock_deducted_at ? $sale->items : [] as $item) {
+                foreach ($item->modifierIngredientUsage() as $ingredientId => $used) {
+                    Ingredient::query()->whereKey($ingredientId)->increment('stock', $used);
+                }
 
                 /*
                 |--------------------------------------------------------------------------

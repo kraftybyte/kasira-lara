@@ -14,6 +14,7 @@ use Filament\Facades\Filament;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use UnitEnum;
 
 class IngredientReport extends Page
@@ -203,6 +204,37 @@ class IngredientReport extends Page
                         'products' => [$product->name],
                     ];
                 }
+            }
+        }
+
+        // Bahan dari modifier yang terjual (mis. extra susu), takaran × qty baris
+        $modifierRows = DB::table('sale_item_modifiers')
+            ->join('sale_items', 'sale_items.id', '=', 'sale_item_modifiers.sale_item_id')
+            ->join('product_modifiers', 'product_modifiers.id', '=', 'sale_item_modifiers.product_modifier_id')
+            ->whereIn('sale_items.sale_id', $sales)
+            ->whereNotNull('product_modifiers.ingredient_id')
+            ->groupBy('product_modifiers.ingredient_id', 'product_modifiers.name')
+            ->selectRaw('product_modifiers.ingredient_id, product_modifiers.name, SUM(product_modifiers.ingredient_quantity * sale_items.quantity) AS used')
+            ->get();
+
+        foreach (Ingredient::with('supplier')->whereIn('id', $modifierRows->pluck('ingredient_id'))->get() as $ingredient) {
+            $usage[$ingredient->id] ??= [
+                'id' => $ingredient->id,
+                'name' => $ingredient->name,
+                'unit' => $ingredient->unit,
+                'stock' => (float) $ingredient->stock,
+                'minimum_stock' => (float) ($ingredient->minimum_stock ?? 0),
+                'cost_price' => (float) $ingredient->cost_price,
+                'used' => 0.0,
+                'remaining' => (float) $ingredient->stock,
+                'supplier' => $ingredient->supplier?->name,
+                'products' => [],
+            ];
+
+            foreach ($modifierRows->where('ingredient_id', $ingredient->id) as $row) {
+                $usage[$ingredient->id]['used'] += (float) $row->used;
+                $usage[$ingredient->id]['remaining'] -= (float) $row->used;
+                $usage[$ingredient->id]['products'][] = $row->name;
             }
         }
 

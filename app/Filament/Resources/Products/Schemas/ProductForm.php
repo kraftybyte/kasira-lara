@@ -166,6 +166,20 @@ class ProductForm
                         Toggle::make('is_active')
                             ->label('Aktif')
                             ->default(true),
+
+                        Select::make('ingredient_id')
+                            ->label('Bahan baku (opsional)')
+                            ->helperText('Stok bahan ini berkurang otomatis tiap modifier terjual.')
+                            ->options(fn () => self::ingredientOptions())
+                            ->searchable()
+                            ->preload()
+                            ->nullable(),
+
+                        TextInput::make('ingredient_quantity')
+                            ->label('Takaran per porsi')
+                            ->numeric()
+                            ->minValue(0.001)
+                            ->nullable(),
                     ])
                     ->columns(2)
                     ->columnSpanFull()
@@ -183,19 +197,7 @@ class ProductForm
                     ->schema([
                         Select::make('ingredient_id')
                             ->label('Bahan')
-                            ->options(function () {
-                                $tenant = Filament::getTenant();
-
-                                if (! $tenant) {
-                                    return [];
-                                }
-
-                                return Ingredient::query()
-                                    ->where('tenant_id', $tenant->id)
-                                    ->where('is_active', true)
-                                    ->orderBy('name')
-                                    ->pluck('name', 'id');
-                            })
+                            ->options(fn () => self::ingredientOptions())
                             ->searchable()
                             ->preload()
                             ->required()
@@ -214,5 +216,26 @@ class ProductForm
                     ->addActionLabel('Tambah Bahan'),
 
             ]);
+    }
+
+    /**
+     * Bahan aktif milik tenant ini untuk pilihan komposisi produk dan bahan modifier.
+     *
+     * @return array<int, string>
+     */
+    private static function ingredientOptions(): array
+    {
+        $tenant = Filament::getTenant();
+
+        if (! $tenant) {
+            return [];
+        }
+
+        return Ingredient::query()
+            ->where('tenant_id', $tenant->getKey())
+            ->where('is_active', true)
+            ->orderBy('name')
+            ->pluck('name', 'id')
+            ->all();
     }
 }
