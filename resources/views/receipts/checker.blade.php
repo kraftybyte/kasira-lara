@@ -8,7 +8,7 @@
     <style>
         /* Lebar kertas {{ $size }} mm; 1 baris = {{ $size === 58 ? 32 : 48 }} kolom monospace */
         html, body { margin: 0; padding: 0; background: #fff; color: #000; }
-        .checker { width: {{ $size }}mm; padding: 3mm; font: 10.5px/1.35 "Courier New", Courier, monospace; }
+        .checker { width: {{ $size }}mm; margin: 0 auto; padding: 3mm; font: 10.5px/1.35 "Courier New", Courier, monospace; }
         .line { display: block; white-space: pre; min-height: 1.35em; }
         .big { font-size: 2em; font-weight: 700; line-height: 1.2; }
         .tall { font-weight: 700; transform: scaleY(1.6); transform-origin: left top; margin-bottom: .8em; }

@@ -1361,7 +1361,7 @@
     {{-- SUCCESS POPUP --}}
     <div x-data="{
         show: false, countdown: 5, invoice: '-', total: 0, change: 0, pointsEarned: 0, customerPoints: 0, receiptUrl: null, timer: null, receipt: null, method: null,
-        thermal() { return window.KasiraPrinter && window.KasiraPrinter.connected() && this.receipt; },
+        thermal() { return window.KasiraPrinter && window.KasiraPrinter.connected('receipt') && this.receipt; },
         // Struk lewat dialog browser ikut lebar kertas yang dipilih di menu Printer (58/80 mm); tanpa pilihan, bawaan halaman struk
         dialogUrl() { const w = localStorage.getItem('kasira.printer.width'); return w ? this.receiptUrl + (this.receiptUrl.includes('?') ? '&' : '?') + 'size=' + (w === '48' ? '80mm' : '58mm') : this.receiptUrl; },
         openPopup(data) {
@@ -1399,10 +1399,11 @@
                 const p = window.KasiraPrinter;
                 const key = p.width() === 48 ? 'w48' : 'w32';
                 const lines = this.receipt[key] ?? this.receipt.w32;
-                // Warung dengan satu printer: checker dapur ikut dicetak setelah struk kalau opsinya dinyalakan di menu Printer
-                const checker = localStorage.getItem('kasira.pos.checker') === '1' && this.receipt.kitchen ? (this.receipt.kitchen[key] ?? this.receipt.kitchen.w32) : null;
+                // Checker dapur ikut dicetak setelah struk kalau opsinya dinyalakan di menu Printer: ke printer checker, atau ke printer struk kalau belum ada
+                const ck = p.slotFor('checker');
+                const checker = localStorage.getItem('kasira.pos.checker') === '1' && this.receipt.kitchen ? (this.receipt.kitchen[p.width(ck) === 48 ? 'w48' : 'w32'] ?? this.receipt.kitchen.w32) : null;
                 p.print(lines, { drawer: this.method === 'cash' })
-                    .then(() => checker && p.print(checker, {}))
+                    .then(() => checker && p.print(checker, { slot: 'checker' }))
                     .catch(() => { if (this.receiptUrl) window.open(this.dialogUrl(), '_blank', 'width=420,height=700,scrollbars=yes,resizable=yes'); });
                 this.show = false; return;
             }
@@ -1414,10 +1415,10 @@
         // Checker dapur saat bill disimpan: printer tersambung langsung cetak; kalau tidak, popup pratinjau dengan tombol Cetak
         checker: { show: false, url: '' },
         printChecker(data) {
-            const p = window.KasiraPrinter;
-            if (p && p.connected() && data.checker) { p.print(data.checker[p.width() === 48 ? 'w48' : 'w32'] ?? data.checker.w32, {}).catch(() => {}); return; }
+            const p = window.KasiraPrinter, ck = p ? p.slotFor('checker') : 'checker';
+            if (p && p.connected(ck) && data.checker) { p.print(data.checker[p.width(ck) === 48 ? 'w48' : 'w32'] ?? data.checker.w32, { slot: 'checker' }).catch(() => {}); return; }
             if (! data.checkerUrl) return;
-            this.checker = { show: true, url: data.checkerUrl + '?size=' + (p && p.width() === 48 ? 80 : 58) + '&preview=1' };
+            this.checker = { show: true, url: data.checkerUrl + '?size=' + (p && p.width('checker') === 48 ? 80 : 58) + '&preview=1' };
         },
         printCheckerFrame() { try { this.$refs.checkerFrame.contentWindow.print(); } catch (e) {} }
     }" x-on:payment-success.window="openPopup($event.detail)" x-on:bill-saved.window="printChecker($event.detail)">
@@ -1461,7 +1462,7 @@
                 </div>
 
                 <div class="px-5 pt-5 text-center">
-                    <p class="text-xs text-gray-500"><span x-text="thermal() ? 'Dicetak ke ' + window.KasiraPrinter.name + ' dalam' : 'Struk terbuka dalam'"></span> <span x-text="countdown" class="font-bold text-gray-900 dark:text-white"></span> detik</p>
+                    <p class="text-xs text-gray-500"><span x-text="thermal() ? 'Dicetak ke ' + window.KasiraPrinter.slots.receipt.name + ' dalam' : 'Struk terbuka dalam'"></span> <span x-text="countdown" class="font-bold text-gray-900 dark:text-white"></span> detik</p>
                 </div>
 
                 <div class="flex gap-3 p-5">
@@ -1478,20 +1479,20 @@
         {{-- Checker dapur tanpa printer: pratinjau halaman checker, cetak lewat tombol (klik, jadi tidak kena pop-up blocker) --}}
         <div x-show="checker.show" x-cloak x-transition.opacity class="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4" x-on:keydown.escape.window="checker.show = false">
             <div class="w-full max-w-sm overflow-hidden rounded-3xl bg-white shadow-xl dark:bg-gray-900">
-                <div class="relative px-6 pb-6 pt-8 text-center gradient-bg-soft">
+                <div class="relative px-8 pb-8 pt-8 text-center gradient-bg-soft">
                     <button type="button" @click="checker.show = false" class="absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-lg text-gray-500 transition-colors hover:bg-white/60 hover:text-gray-900" aria-label="Tutup">
                         <x-heroicon-o-x-mark class="h-5 w-5" />
                     </button>
                     <div class="mx-auto flex h-16 w-16 items-center justify-center rounded-full text-white shadow-lg gradient-bg">
                         <x-heroicon-o-printer class="h-8 w-8" />
                     </div>
-                    <h2 class="mt-4 text-xl font-bold text-gray-900 dark:text-white">Bill disimpan</h2>
-                    <p class="mt-1 text-sm text-gray-500">Printer tidak tersambung. Cetak checker dapur dari sini.</p>
+                    <h2 class="mt-5 text-xl font-bold text-gray-900 dark:text-white">Bill disimpan</h2>
+                    <p class="mt-2 text-sm leading-relaxed text-gray-500">Printer checker belum tersambung.<br>Cetak checker dapur dari sini.</p>
                 </div>
-                <div class="mx-5 mt-5 overflow-hidden rounded-2xl border border-gray-200 bg-white dark:border-gray-700">
-                    <iframe x-ref="checkerFrame" :src="checker.show ? checker.url : 'about:blank'" title="Checker dapur" class="h-72 w-full"></iframe>
+                <div class="mx-5 mt-6 rounded-2xl border border-gray-200 bg-gray-50 p-3 dark:border-gray-700 dark:bg-gray-800">
+                    <iframe x-ref="checkerFrame" :src="checker.show ? checker.url : 'about:blank'" title="Checker dapur" class="h-64 w-full rounded-xl bg-white"></iframe>
                 </div>
-                <div class="flex gap-3 p-5">
+                <div class="flex gap-3 px-5 pb-5 pt-6">
                     <button type="button" @click="checker.show = false" class="flex-1 rounded-xl border border-gray-200 bg-white py-3 text-sm font-semibold text-gray-700 transition-colors hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700">Tutup</button>
                     <button type="button" @click="printCheckerFrame()" class="flex flex-1 items-center justify-center gap-2 rounded-xl py-3 text-sm font-semibold text-white transition-transform hover:-translate-y-0.5 gradient-bg-shadow">
                         <x-heroicon-o-printer class="h-4 w-4" />

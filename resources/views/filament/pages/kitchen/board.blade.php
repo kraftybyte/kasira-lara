@@ -1,7 +1,7 @@
 {{-- Alpine: kedip + bip saat pesanan baru; AudioContext dibuat dari gestur pengguna lalu dipakai ulang --}}
 @once
 @push('scripts')
-@include('partials.thermal-printer')
+@include('partials.thermal-printer', ['slot' => 'checker'])
 <script>
     window.kitchenAlerts = () => ({
         flash: false, audio: null, printed: JSON.parse(sessionStorage.getItem('kasira.kitchen.printed') || '[]'),
@@ -10,15 +10,15 @@
         // Checker dapur: baris teks per kartu sudah disiapkan server di data-ticket (lebar 32/48 kolom).
         // Tanpa printer USB/Bluetooth, tombol kartu membuka halaman checker untuk dialog cetak browser (printer LAN/driver, iPad).
         async printTicket(id, dialog = false) {
-            const p = window.KasiraPrinter, card = document.querySelector('[data-ticket-id="' + id + '"]');
+            const p = window.KasiraPrinter, ck = p ? p.slotFor('checker') : 'checker', card = document.querySelector('[data-ticket-id="' + id + '"]');
             if (! card) return false;
-            if (! p || ! p.connected()) {
+            if (! p || ! p.connected(ck)) {
                 if (! dialog) return false;
-                window.open(card.dataset.checkerUrl + '?size=' + (p && p.width() === 48 ? 80 : 58), '_blank', 'width=420,height=720');
+                window.open(card.dataset.checkerUrl + '?size=' + (p && p.width('checker') === 48 ? 80 : 58), '_blank', 'width=420,height=720');
                 return true;
             }
             const ticket = JSON.parse(card.dataset.ticket);
-            await p.print(ticket[p.width() === 48 ? 'w48' : 'w32'] ?? ticket.w32, {});
+            await p.print(ticket[p.width(ck) === 48 ? 'w48' : 'w32'] ?? ticket.w32, { slot: 'checker' });
             return true;
         },
         async printNew(ids) {

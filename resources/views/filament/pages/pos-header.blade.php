@@ -39,18 +39,17 @@
         <div class="flex items-center gap-2">
             @include('partials.printer-menu', ['mode' => 'pos'])
             @if($url = $this->customerDisplayUrl())
-                <a href="{{ $url }}" target="_blank" class="btn btn-secondary btn-md whitespace-nowrap" title="Layar pelanggan: buka di tab kedua atau tablet menghadap pembeli">
+                <a href="{{ $url }}" target="_blank" class="btn btn-secondary btn-md" title="Layar pelanggan: buka di tab kedua atau tablet menghadap pembeli" aria-label="Layar pelanggan">
                     <x-heroicon-o-tv class="h-4 w-4" />
-                    <span class="hidden sm:inline">Layar pelanggan</span>
                 </a>
             @endif
             <a href="{{ url('/admin/' . filament()->getTenant()?->slug . '/tables-overview') }}" class="btn btn-secondary btn-md whitespace-nowrap" title="Cek Meja" aria-label="Cek Meja">
-                <x-heroicon-o-archive-box class="h-4 w-4" />
-                <span class="hidden xl:inline">Cek Meja</span>
+                <x-heroicon-o-table-cells class="h-4 w-4" />
+                <span>Cek Meja</span>
             </a>
             <a href="{{ url('/admin/' . filament()->getTenant()?->slug . '/pos') }}" class="btn btn-ghost btn-md whitespace-nowrap" title="Mulai baru" aria-label="Mulai baru">
                 <x-heroicon-o-arrow-uturn-left class="h-4 w-4" />
-                <span class="hidden xl:inline">Mulai baru</span>
+                <span>Mulai baru</span>
             </a>
         </div>
     </div>

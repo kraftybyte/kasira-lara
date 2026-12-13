@@ -1,5 +1,6 @@
 <?php
 
+use App\Filament\Pages\Dashboard;
 use App\Filament\Pages\POS;
 use App\Models\Category;
 use App\Models\Customer;
@@ -628,4 +629,17 @@ it('opens a named bill from the tables page link', function () {
         ->assertSet('currentBillId', $bill->id)
         ->assertSet('activeTableId', 'bill')
         ->assertSet('customerName', 'Budi');
+});
+
+it('counts a paid named bill in the dashboard income', function () {
+    [$tenant] = posOwner();
+    Livewire::test(POS::class)
+        ->call('addToCart', posProduct($tenant, 'Kopi', 15000))
+        ->set('customerName', 'Budi')
+        ->call('saveToTable')
+        ->set('paymentMethod', 'cash')
+        ->set('paidAmount', 15000)
+        ->call('processPayment');
+
+    expect(Livewire::test(Dashboard::class)->instance()->paymentSummary)->toMatchArray(['cash' => 15000.0, 'total' => 15000.0]);
 });
