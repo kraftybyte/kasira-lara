@@ -84,6 +84,10 @@ class Kitchen extends Page
 
     public function mount(): void
     {
+        if ($tenant = $this->getTenant()) {
+            KitchenBoard::sweep((int) $tenant->getKey());
+        }
+
         $this->seenOrderIds = $this->pendingOrders->pluck('id')->all();
     }
 

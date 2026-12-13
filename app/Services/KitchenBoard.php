@@ -12,6 +12,20 @@ use Illuminate\Database\Eloquent\Collection;
  */
 class KitchenBoard
 {
+    /**
+     * Tiket lebih dari 24 jam yang tidak pernah diselesaikan dianggap selesai, supaya papan, alert,
+     * dan status pesanan pelanggan bersih sendiri. Dipanggil saat papan dibuka; hosting tidak punya scheduler.
+     */
+    public static function sweep(int $tenantId): void
+    {
+        Sale::query()
+            ->where('tenant_id', $tenantId)
+            ->whereNull('kitchen_completed_at')
+            ->where('status', '!=', 'cancelled')
+            ->where('created_at', '<', now()->subDay())
+            ->update(['kitchen_completed_at' => now()]);
+    }
+
     public static function pending(int $tenantId): Collection
     {
         return self::open($tenantId)->whereNull('served_at')->get();

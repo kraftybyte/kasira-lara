@@ -131,3 +131,21 @@ it('does not keep scanning orders older than a day that were never closed', func
 
     expect(KitchenBoard::pending($tenant->id)->pluck('invoice_number')->all())->toBe(['INV-NEW']);
 });
+
+it('marks kitchen tickets older than a day as done when the board opens', function () {
+    Role::create(['name' => 'owner']);
+    $tenant = Tenant::factory()->create();
+    $owner = User::factory()->create();
+    $owner->assignRole('owner');
+    $owner->tenants()->attach($tenant->id, ['status' => 'active']);
+    $this->actingAs($owner);
+    Filament::setTenant($tenant);
+    $old = Sale::create(['tenant_id' => $tenant->id, 'invoice_number' => 'INV-OLD', 'status' => 'completed', 'payment_method' => 'cash', 'grand_total' => 1000, 'served_at' => now()]);
+    DB::table('sales')->where('id', $old->id)->update(['created_at' => now()->subDays(2)]);
+    $new = Sale::create(['tenant_id' => $tenant->id, 'invoice_number' => 'INV-NEW', 'status' => 'completed', 'payment_method' => 'cash', 'grand_total' => 1000]);
+
+    Livewire::test(Kitchen::class)->assertOk()->assertSee('INV-NEW')->assertDontSee('INV-OLD');
+
+    expect($old->fresh()->kitchen_completed_at)->not->toBeNull()
+        ->and($new->fresh()->kitchen_completed_at)->toBeNull();
+});

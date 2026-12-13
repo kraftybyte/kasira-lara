@@ -37,6 +37,7 @@ class KitchenDisplay extends Component
 
         $this->tenantId = (int) $tenantModel->id;
         $this->token = $token;
+        KitchenBoard::sweep($this->tenantId);
         $this->seenOrderIds = KitchenBoard::pending($this->tenantId)->pluck('id')->all();
     }
 
