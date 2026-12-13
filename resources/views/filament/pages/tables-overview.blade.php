@@ -145,8 +145,8 @@
                 $allPaid = $paidOrders->count() > 0 && $unpaidOrders->count() === 0;
             @endphp
             <div class="card-hover overflow-hidden rounded-xl bg-white shadow-sm dark:bg-gray-800">
-                {{-- Header - GREEN when occupied --}}
-                <div class="bg-gradient-to-br from-emerald-500 to-emerald-600 px-4 py-3 text-white">
+                {{-- Merah = dipakai --}}
+                <div class="bg-gradient-to-br from-red-500 to-red-600 px-4 py-3 text-white">
                     <div class="flex items-center justify-between">
                         <div class="flex items-center gap-3">
                             <div class="flex h-10 w-10 items-center justify-center rounded-lg bg-white/20">
@@ -154,7 +154,7 @@
                             </div>
                             <div>
                                 <h3 class="text-base font-bold">{{ $table->name }}</h3>
-                                <p class="text-xs text-emerald-100">
+                                <p class="text-xs text-red-100">
                                     {{ $allOrders->count() }} pesanan aktif
                                 </p>
                             </div>
@@ -299,8 +299,7 @@
                             class="btn btn-primary btn-sm">
                             <x-heroicon-o-plus class="h-4 w-4" />
                         </a>
-                        <button wire:click="closeBill({{ $bill->id }})"
-                            wire:confirm="Tutup bill {{ $bill->customer_name }}? Pesanan yang belum dibayar ikut ditutup."
+                        <button wire:click="requestCloseBill({{ $bill->id }}, '{{ $bill->customer_name ?: $bill->invoice_number }}')"
                             class="btn btn-danger btn-sm">
                             <x-heroicon-o-x-circle class="h-4 w-4" />
                         </button>
@@ -309,10 +308,10 @@
             </div>
         @endforeach
 
-        {{-- Available Tables - RED when available --}}
+        {{-- Hijau = kosong --}}
         @foreach($this->availableTables as $table)
             <div class="card-hover overflow-hidden rounded-xl bg-white shadow-sm dark:bg-gray-800">
-                <div class="bg-gradient-to-br from-red-500 to-red-600 px-4 py-3 text-white">
+                <div class="bg-gradient-to-br from-emerald-500 to-emerald-600 px-4 py-3 text-white">
                     <div class="flex items-center justify-between">
                         <div class="flex items-center gap-3">
                             <div class="flex h-10 w-10 items-center justify-center rounded-lg bg-white/20">
@@ -320,7 +319,7 @@
                             </div>
                             <div>
                                 <h3 class="text-base font-bold">{{ $table->name }}</h3>
-                                <p class="text-xs text-red-100">Siap digunakan</p>
+                                <p class="text-xs text-emerald-100">Siap digunakan</p>
                             </div>
                         </div>
                         <span class="rounded-full bg-white/20 px-2.5 py-1 text-xs font-semibold flex items-center gap-1">
@@ -329,14 +328,7 @@
                         </span>
                     </div>
                 </div>
-                <div class="p-4 space-y-3">
-                    <div class="flex flex-wrap justify-center gap-2">
-                        <span class="inline-flex items-center gap-1.5 rounded-full bg-red-100 px-3 py-1 text-xs font-bold text-red-700 dark:bg-red-500/20 dark:text-red-300">
-                            <x-heroicon-o-check-circle class="h-3.5 w-3.5" />
-                            Tersedia
-                        </span>
-                    </div>
-
+                <div class="p-4">
                     <div class="flex gap-2">
                         <a href="{{ url('/admin/' . filament()->getTenant()?->slug . '/pos?table=' . $table->id) }}"
                             class="btn btn-primary btn-sm flex-1">
@@ -409,9 +401,9 @@
                     <div class="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-amber-100 text-amber-600 dark:bg-amber-500/20 dark:text-amber-400">
                         <x-heroicon-o-question-mark-circle class="h-6 w-6" />
                     </div>
-                    <h3 class="text-base font-bold text-gray-900 dark:text-white">Tutup Meja?</h3>
+                    <h3 class="text-base font-bold text-gray-900 dark:text-white">{{ $pendingCloseBillId ? 'Tutup Bill?' : 'Tutup Meja?' }}</h3>
                     <p class="mt-2 text-sm text-gray-500">
-                        {{ $pendingCloseTableName }} akan diselesaikan. Pastikan semua pesanan sudah diproses.
+                        {{ $pendingCloseBillId ? 'Bill '.$pendingCloseTableName.' akan ditutup. Pesanan yang belum dibayar ikut ditutup.' : $pendingCloseTableName.' akan diselesaikan. Pastikan semua pesanan sudah diproses.' }}
                     </p>
                     <div class="mt-6 flex gap-3">
                         <button type="button"

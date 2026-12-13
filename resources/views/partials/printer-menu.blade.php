@@ -5,7 +5,7 @@
     $autoKey = $mode === 'kitchen' ? 'kasira.kitchen.autoprint' : 'kasira.pos.checker';
 @endphp
 <div
-    x-data="{ open: false, error: null, busy: null, st: {},
+    x-data="{ open: false, error: null, busy: null, copied: false, st: {},
         labels: { @foreach ($slots as $slot => $label) '{{ $slot }}': '{{ $label }}', @endforeach },
         auto: (localStorage.getItem('{{ $autoKey }}') ?? '{{ $mode === 'kitchen' ? '1' : '0' }}') === '1',
         toggleAuto() { this.auto = ! this.auto; localStorage.setItem('{{ $autoKey }}', this.auto ? '1' : '0'); },
@@ -50,10 +50,14 @@
                 </div>
             </div>
         @endforeach
-        <p class="mt-3 text-xs text-gray-500 dark:text-gray-400">{{ $mode === 'kitchen' ? 'Checker dapur dicetak langsung ke printer di dapur.' : 'Struk ke printer struk. Checker dapur ke printer checker, atau ke printer struk kalau belum ada.' }} Printer yang pernah dihubungkan tersambung lagi otomatis saat halaman dibuka.</p>
-        <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">Bluetooth: hanya printer BLE lewat Chrome/Edge di Android atau laptop. Printer Bluetooth klasik (SPP) dan iPhone/iPad: cetak lewat dialog browser.</p>
-        {{-- Chrome Android: getDevices() masih di balik flag, tanpa itu printer harus dipilih lagi tiap halaman dimuat --}}
-        <p x-show="navigator.bluetooth && ! navigator.bluetooth.getDevices" x-cloak class="mt-2 text-xs text-amber-700 dark:text-amber-400">Supaya printer Bluetooth tersambung sendiri saat halaman dibuka: di Chrome buka <span class="font-mono">chrome://flags/#enable-web-bluetooth-new-permissions-backend</span>, pilih Enabled, lalu mulai ulang Chrome.</p>
+        @if ($mode !== 'kitchen')
+            <p class="mt-3 text-xs text-gray-500 dark:text-gray-400">Checker ke printer checker, atau ke printer struk kalau belum ada.</p>
+        @endif
+        {{-- Chrome Android: getDevices() masih di balik flag; halaman web tidak bisa membuka chrome://, jadi alamatnya disalin untuk ditempel di bilah alamat --}}
+        <div x-show="navigator.bluetooth && ! navigator.bluetooth.getDevices" x-cloak class="mt-3 rounded-lg bg-amber-50 p-2.5 text-xs text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">
+            <p>Supaya printer tersambung sendiri saat halaman dibuka, aktifkan satu pengaturan Chrome: salin alamat ini, tempel di bilah alamat Chrome, pilih <b>Enabled</b>, lalu mulai ulang Chrome.</p>
+            <button type="button" @click="navigator.clipboard.writeText('chrome://flags/#enable-web-bluetooth-new-permissions-backend').then(() => copied = true)" class="btn btn-secondary btn-sm mt-2 w-full" x-text="copied ? 'Tersalin, tempel di bilah alamat Chrome' : 'Salin alamat pengaturan'"></button>
+        </div>
         <label class="mt-3 flex cursor-pointer items-start gap-2 text-xs text-gray-700 dark:text-gray-300">
             <input type="checkbox" :checked="auto" @change="toggleAuto()" class="mt-0.5 h-4 w-4 rounded border-gray-300 text-primary-600">
             <span>{{ $mode === 'kitchen' ? 'Cetak checker otomatis saat pesanan baru masuk' : 'Cetak checker dapur juga setelah struk' }}</span>

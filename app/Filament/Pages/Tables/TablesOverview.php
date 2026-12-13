@@ -367,6 +367,8 @@ class TablesOverview extends Page
 
     public ?string $pendingCloseTableName = null;
 
+    public ?int $pendingCloseBillId = null;
+
     public function requestCloseTable(int $tableId, string $tableName): void
     {
         $this->showCloseTableConfirm = true;
@@ -374,26 +376,30 @@ class TablesOverview extends Page
         $this->pendingCloseTableName = $tableName;
     }
 
+    /** Bill atas nama memakai modal konfirmasi yang sama dengan meja. */
+    public function requestCloseBill(int $saleId, string $name): void
+    {
+        $this->showCloseTableConfirm = true;
+        $this->pendingCloseBillId = $saleId;
+        $this->pendingCloseTableName = $name;
+    }
+
     public function confirmCloseTable(): void
     {
-        if (! $this->pendingCloseTableId) {
-            $this->showCloseTableConfirm = false;
-
-            return;
+        if ($this->pendingCloseBillId) {
+            $this->closeBill($this->pendingCloseBillId);
+        } elseif ($this->pendingCloseTableId) {
+            $this->closeTable($this->pendingCloseTableId);
         }
 
-        $this->closeTable($this->pendingCloseTableId);
-
-        // Reset state
-        $this->showCloseTableConfirm = false;
-        $this->pendingCloseTableId = null;
-        $this->pendingCloseTableName = null;
+        $this->cancelCloseTable();
     }
 
     public function cancelCloseTable(): void
     {
         $this->showCloseTableConfirm = false;
         $this->pendingCloseTableId = null;
+        $this->pendingCloseBillId = null;
         $this->pendingCloseTableName = null;
     }
 

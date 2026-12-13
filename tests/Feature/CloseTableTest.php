@@ -123,7 +123,11 @@ test('a bill saved under a buyer name shows as a temporary table until it is pai
         ->assertSee('Budi')
         ->assertSee('pos?bill='.$open->id)
         ->assertDontSee('Sari')
-        ->call('closeBill', $open->id)
+        ->call('requestCloseBill', $open->id, 'Budi')
+        ->assertSet('showCloseTableConfirm', true)
+        ->assertSee('Tutup Bill?')
+        ->call('confirmCloseTable')
+        ->assertSet('showCloseTableConfirm', false)
         ->assertDontSee('Budi');
 
     expect($open->fresh())->closed_at->not->toBeNull()->status->toBe('open');
