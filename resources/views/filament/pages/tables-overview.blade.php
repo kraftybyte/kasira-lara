@@ -53,11 +53,11 @@
 
         <div class="card-hover flex items-center gap-3 rounded-2xl bg-white p-4 shadow-sm dark:bg-gray-800">
             <div class="flex h-11 w-11 items-center justify-center rounded-xl bg-amber-500 text-white shrink-0">
-                <x-heroicon-o-calendar class="h-5 w-5" />
+                <x-heroicon-o-user class="h-5 w-5" />
             </div>
             <div class="min-w-0">
-                <p class="text-xl font-bold text-gray-900 dark:text-white sm:text-2xl">{{ $this->reservedTables->count() }}</p>
-                <p class="text-xs text-gray-500 sm:text-sm">Dipesan</p>
+                <p class="text-xl font-bold text-gray-900 dark:text-white sm:text-2xl">{{ $this->namedBills->count() }}</p>
+                <p class="text-xs text-gray-500 sm:text-sm">Bill Atas Nama</p>
             </div>
         </div>
     </div>
@@ -148,7 +148,7 @@
                     <div class="flex items-center justify-between">
                         <div class="flex items-center gap-3">
                             <div class="flex h-10 w-10 items-center justify-center rounded-lg bg-white/20">
-                                <x-heroicon-o-archive-box class="h-5 w-5" />
+                                <x-heroicon-o-user-group class="h-5 w-5" />
                             </div>
                             <div>
                                 <h3 class="text-base font-bold">{{ $table->name }}</h3>
@@ -331,7 +331,7 @@
                     <div class="flex items-center justify-between">
                         <div class="flex items-center gap-3">
                             <div class="flex h-10 w-10 items-center justify-center rounded-lg bg-white/20">
-                                <x-heroicon-o-archive-box class="h-5 w-5" />
+                                <x-heroicon-o-check-circle class="h-5 w-5" />
                             </div>
                             <div>
                                 <h3 class="text-base font-bold">{{ $table->name }}</h3>
@@ -363,7 +363,7 @@
         {{-- Reserved Tables --}}
         @foreach($this->reservedTables as $table)
             <div class="card-hover overflow-hidden rounded-xl bg-white shadow-sm dark:bg-gray-800">
-                <div class="bg-gradient-to-br from-amber-500 to-amber-600 px-4 py-3 text-white">
+                <div class="bg-gradient-to-br from-blue-500 to-blue-600 px-4 py-3 text-white">
                     <div class="flex items-center justify-between">
                         <div class="flex items-center gap-3">
                             <div class="flex h-10 w-10 items-center justify-center rounded-lg bg-white/20">
@@ -371,7 +371,7 @@
                             </div>
                             <div>
                                 <h3 class="text-base font-bold">{{ $table->name }}</h3>
-                                <p class="text-xs text-amber-100">Dipesan</p>
+                                <p class="text-xs text-blue-100">Dipesan</p>
                             </div>
                         </div>
                         <span class="rounded-full bg-white/20 px-2.5 py-1 text-xs font-semibold flex items-center gap-1">

@@ -56,7 +56,7 @@
                 @foreach($pendingOrders as $order)
                     @php
                         $waitMinutes = max(0, (int) $order->created_at->diffInMinutes());
-                        $urgency = $waitMinutes >= $sop ? 'bg-red-600' : ($waitMinutes >= max(1, $sop - 5) ? 'bg-amber-500' : 'bg-gray-800 dark:bg-gray-700');
+                        $urgency = $waitMinutes >= $sop ? 'bg-red-600' : 'bg-gray-800 dark:bg-gray-700';
                         // Checker dapur siap cetak untuk kartu ini (lebar kertas 58 mm = 32 kolom, 80 mm = 48 kolom)
                         $ticket = ['w32' => \App\Services\ReceiptText::kitchenLines($order, 32), 'w48' => \App\Services\ReceiptText::kitchenLines($order, 48)];
                     @endphp
