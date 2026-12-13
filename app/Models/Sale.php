@@ -6,6 +6,7 @@ use Filament\Facades\Filament;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 class Sale extends Model
@@ -46,6 +47,7 @@ class Sale extends Model
         'payment_status',
         'paid_at',
         'closed_at',
+        'checker_printed',
         'kitchen_completed_at',
         'stock_deducted_at',
         'loyalty_points_awarded',
@@ -67,9 +69,53 @@ class Sale extends Model
             'served_at' => 'datetime',
             'paid_at' => 'datetime',
             'closed_at' => 'datetime',
+            'checker_printed' => 'array',
             'kitchen_completed_at' => 'datetime',
             'stock_deducted_at' => 'datetime',
         ];
+    }
+
+    /**
+     * Item yang belum pernah masuk checker dapur: selisih jumlah sekarang dengan yang sudah dicetak per baris
+     * (produk + varian + catatan). Baris item dibuat ulang tiap bill disimpan, jadi id item tidak bisa jadi penanda.
+     *
+     * @return Collection<int, SaleItem>
+     */
+    public function unprintedKitchenItems(): Collection
+    {
+        $this->loadMissing('items.modifiers');
+        $left = [];
+
+        foreach ($this->items as $item) {
+            $key = $item->kitchenKey();
+            $left[$key] = ($left[$key] ?? -(float) ($this->checker_printed[$key] ?? 0)) + (float) $item->quantity;
+        }
+
+        return $this->items->map(function (SaleItem $item) use (&$left): ?SaleItem {
+            $take = min((float) $item->quantity, $left[$item->kitchenKey()] ?? 0.0);
+
+            if ($take <= 0) {
+                return null;
+            }
+
+            $left[$item->kitchenKey()] -= $take;
+            $copy = clone $item;
+            $copy->quantity = $take;
+
+            return $copy;
+        })->filter()->values();
+    }
+
+    public function markKitchenPrinted(): void
+    {
+        $this->loadMissing('items.modifiers');
+        $printed = [];
+
+        foreach ($this->items as $item) {
+            $printed[$item->kitchenKey()] = ($printed[$item->kitchenKey()] ?? 0) + (float) $item->quantity;
+        }
+
+        $this->update(['checker_printed' => $printed]);
     }
 
     public function markAsServed(): void
@@ -181,6 +227,9 @@ class Sale extends Model
     |--------------------------------------------------------------------------
     */
 
+    /**
+     * @return HasMany<SaleItem, $this>
+     */
     public function items(): HasMany
     {
         return $this->hasMany(SaleItem::class);

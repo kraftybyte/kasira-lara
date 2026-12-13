@@ -601,8 +601,12 @@ it('opens a bill with only a buyer name, prints the checker, and lets it be reop
     expect($bill)->status->toBe('open')->table_id->toBeNull()->customer_name->toBe('Budi')
         ->and($page->get('currentBillId'))->toBe($bill->id);
 
+    // Checker kedua hanya memuat item baru; simpan tanpa item baru tidak mencetak apa pun
+    expect($bill->fresh()->checker_printed)->toEqual([$kopi->id.'||' => 1]);
     $page->call('addToCart', $kopi)->call('saveToTable')->assertDispatched('bill-saved');
-    expect((float) $bill->items()->sum('quantity'))->toBe(2.0);
+    expect((float) $bill->items()->sum('quantity'))->toBe(2.0)
+        ->and($bill->fresh()->checker_printed)->toEqual([$kopi->id.'||' => 2]);
+    $page->call('saveToTable')->assertNotDispatched('bill-saved');
 
     Livewire::test(POS::class)
         ->assertSee('Bill atas nama')
@@ -642,4 +646,20 @@ it('counts a paid named bill in the dashboard income', function () {
         ->call('processPayment');
 
     expect(Livewire::test(Dashboard::class)->instance()->paymentSummary)->toMatchArray(['cash' => 15000.0, 'total' => 15000.0]);
+});
+
+it('builds the kitchen checker from items not yet printed', function () {
+    [$tenant] = posOwner();
+    $kopi = posProduct($tenant, 'Kopi', 15000);
+    $teh = posProduct($tenant, 'Teh', 5000);
+    Livewire::test(POS::class)->call('addToCart', $kopi)->set('customerName', 'Budi')->call('saveToTable');
+    $bill = Sale::firstOrFail();
+    $bill->items()->update(['quantity' => 3]);
+    SaleItem::create(['sale_id' => $bill->id, 'product_id' => $teh->id, 'product_name' => 'Teh', 'quantity' => 1, 'unit_price' => 5000, 'subtotal' => 5000, 'total' => 5000, 'notes' => 'tanpa gula']);
+
+    $items = $bill->fresh()->unprintedKitchenItems();
+    $lines = ReceiptText::kitchenLines($bill->fresh(), 32, $items);
+
+    expect($items->pluck('quantity', 'product_name')->all())->toBe(['Kopi' => 2, 'Teh' => 1])
+        ->and($lines)->toContain('[[TALL]]2 x Kopi', '[[TALL]]1 x Teh')->not->toContain('[[TALL]]3 x Kopi');
 });

@@ -15,7 +15,7 @@
         @media print { @page { size: {{ $size }}mm auto; margin: 0; } }
     </style>
 </head>
-<body @if (! request()->boolean('preview')) onload="window.print()" @endif>
+<body @if ($autoPrint ?? true) onload="window.print()" @endif>
     <div class="checker">
         @foreach ($lines as $line)
             @php $class = str_starts_with($line, ReceiptText::BIG) ? 'big' : (str_starts_with($line, ReceiptText::TALL) ? 'tall' : ''); @endphp

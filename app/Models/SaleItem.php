@@ -34,6 +34,14 @@ class SaleItem extends Model
         ];
     }
 
+    /**
+     * Identitas baris untuk checker dapur: produk, varian (urut), catatan.
+     */
+    public function kitchenKey(): string
+    {
+        return $this->product_id.'|'.$this->modifiers->pluck('product_modifier_id')->sort()->implode(',').'|'.trim((string) $this->notes);
+    }
+
     public function sale(): BelongsTo
     {
         return $this->belongsTo(Sale::class);

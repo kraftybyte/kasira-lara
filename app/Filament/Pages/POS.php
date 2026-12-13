@@ -620,14 +620,17 @@ class POS extends Page
     /**
      * Struk teks untuk printer termal, 58 mm (32 kolom) dan 80 mm (48 kolom); perangkat memilih lebarnya.
      *
-     * @return array{w32: array<int, string>, w48: array<int, string>}
+     * @return array{w32: array<int, string>, w48: array<int, string>, kitchen: array{w32: array<int, string>, w48: array<int, string>}|null}
      */
     protected function receiptPayload(Sale $sale): array
     {
+        // Checker setelah struk hanya memuat item yang belum pernah masuk checker (bill meja sudah dicetak saat disimpan)
+        $items = $sale->unprintedKitchenItems();
+
         return [
             'w32' => ReceiptText::lines($sale, 32),
             'w48' => ReceiptText::lines($sale, 48),
-            'kitchen' => ['w32' => ReceiptText::kitchenLines($sale, 32), 'w48' => ReceiptText::kitchenLines($sale, 48)],
+            'kitchen' => $items->isEmpty() ? null : ['w32' => ReceiptText::kitchenLines($sale, 32, $items), 'w48' => ReceiptText::kitchenLines($sale, 48, $items)],
         ];
     }
 
@@ -2660,17 +2663,29 @@ class POS extends Page
     }
 
     /**
-     * Checker dapur dicetak otomatis tiap bill disimpan: ke printer yang tersambung, atau lewat dialog cetak browser.
-     * shortcut: penambahan item mencetak ulang seluruh bill, bukan hanya item baru; ubah ke selisih kalau dapur mengeluh
+     * Checker dapur dicetak otomatis tiap bill disimpan, hanya item yang belum pernah dicetak: ke printer yang tersambung, atau popup cetak.
      */
     protected function dispatchChecker(Sale $sale): void
     {
-        $sale = $sale->fresh();
+        $sale = $sale->fresh(['items.modifiers', 'table', 'tenant', 'customer']);
+        $items = $sale->unprintedKitchenItems();
+
+        if ($items->isEmpty()) {
+            return;
+        }
+
+        // shortcut: dianggap tercetak saat dikirim ke printer/popup, bukan saat printer mengonfirmasi; ubah kalau kasir sering menutup popup tanpa mencetak
+        $sale->markKitchenPrinted();
+        $lines32 = ReceiptText::kitchenLines($sale, 32, $items);
+        $lines48 = ReceiptText::kitchenLines($sale, 48, $items);
 
         $this->dispatch(
             'bill-saved',
-            checker: ['w32' => ReceiptText::kitchenLines($sale, 32), 'w48' => ReceiptText::kitchenLines($sale, 48)],
-            checkerUrl: route('checker.show', ['tenant' => Filament::getTenant()?->getRouteKey(), 'sale' => $sale->getRouteKey()]),
+            checker: ['w32' => $lines32, 'w48' => $lines48],
+            checkerHtml: [
+                '58' => view('receipts.checker', ['size' => 58, 'lines' => $lines32, 'autoPrint' => false])->render(),
+                '80' => view('receipts.checker', ['size' => 80, 'lines' => $lines48, 'autoPrint' => false])->render(),
+            ],
         );
     }
 
@@ -2724,12 +2739,12 @@ class POS extends Page
             // Update table status
             $table?->update(['status' => 'active']);
 
+            $this->dispatchChecker($sale);
+
             DB::commit();
 
             $this->currentBillId = $sale->id;
             $this->activeTableId = $table ? $this->tableId : 'bill';
-
-            $this->dispatchChecker($sale);
 
             Notification::make()
                 ->title($table ? 'Bill disimpan ke meja '.$table->name : 'Bill disimpan atas nama '.($this->customerNameValue() ?? 'pelanggan'))
@@ -2788,11 +2803,12 @@ class POS extends Page
                 'grand_total' => $newSubtotal,
             ]);
 
+            $this->dispatchChecker($sale);
+
             DB::commit();
 
             // Reload cart from DB to get fresh sale_item_ids
             $this->loadBillToCart($sale->fresh());
-            $this->dispatchChecker($sale);
 
             Notification::make()
                 ->title('Bill disimpan')

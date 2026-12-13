@@ -1413,12 +1413,12 @@
         },
         skip() { if (this.timer) clearInterval(this.timer), this.timer = null; this.show = false; },
         // Checker dapur saat bill disimpan: printer tersambung langsung cetak; kalau tidak, popup pratinjau dengan tombol Cetak
-        checker: { show: false, url: '' },
+        checker: { show: false, html: '' },
         printChecker(data) {
             const p = window.KasiraPrinter, ck = p ? p.slotFor('checker') : 'checker';
             if (p && p.connected(ck) && data.checker) { p.print(data.checker[p.width(ck) === 48 ? 'w48' : 'w32'] ?? data.checker.w32, { slot: 'checker' }).catch(() => {}); return; }
-            if (! data.checkerUrl) return;
-            this.checker = { show: true, url: data.checkerUrl + '?size=' + (p && p.width('checker') === 48 ? 80 : 58) + '&preview=1' };
+            if (! data.checkerHtml) return;
+            this.checker = { show: true, html: data.checkerHtml[p && p.width('checker') === 48 ? 80 : 58] };
         },
         printCheckerFrame() { try { this.$refs.checkerFrame.contentWindow.print(); } catch (e) {} }
     }" x-on:payment-success.window="openPopup($event.detail)" x-on:bill-saved.window="printChecker($event.detail)">
@@ -1490,7 +1490,7 @@
                     <p class="mt-2 text-sm leading-relaxed text-gray-500">Printer checker belum tersambung.<br>Cetak checker dapur dari sini.</p>
                 </div>
                 <div class="mx-5 mt-6 rounded-2xl border border-gray-200 bg-gray-50 p-3 dark:border-gray-700 dark:bg-gray-800">
-                    <iframe x-ref="checkerFrame" :src="checker.show ? checker.url : 'about:blank'" title="Checker dapur" class="h-64 w-full rounded-xl bg-white"></iframe>
+                    <iframe x-ref="checkerFrame" :srcdoc="checker.show ? checker.html : ''" title="Checker dapur" class="h-64 w-full rounded-xl bg-white"></iframe>
                 </div>
                 <div class="flex gap-3 px-5 pb-5 pt-6">
                     <button type="button" @click="checker.show = false" class="flex-1 rounded-xl border border-gray-200 bg-white py-3 text-sm font-semibold text-gray-700 transition-colors hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700">Tutup</button>

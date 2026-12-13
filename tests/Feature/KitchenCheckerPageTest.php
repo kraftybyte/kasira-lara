@@ -32,7 +32,6 @@ it('prints the checker page for a kitchen member and hides it from other tenants
         ->assertDontSee('[[')
         ->assertSee('onload="window.print()"', false);
 
-    $this->actingAs($user)->get(route('checker.show', [$tenant, $sale]).'?size=58&preview=1')->assertOk()->assertDontSee('window.print()', false);
     $this->actingAs($user)->get(route('checker.show', [$other, $sale]))->assertNotFound();
 });
 

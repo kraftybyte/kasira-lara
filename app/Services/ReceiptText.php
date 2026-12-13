@@ -3,7 +3,9 @@
 namespace App\Services;
 
 use App\Models\Sale;
+use App\Models\SaleItem;
 use App\Models\TenantSetting;
+use Illuminate\Support\Collection;
 
 /**
  * Struk sebagai baris teks polos selebar kertas termal (32 kolom = 58 mm, 48 kolom = 80 mm).
@@ -115,11 +117,13 @@ class ReceiptText
     /**
      * Checker dapur: tiket untuk juru masak tanpa harga. Nomor antrean besar di atas, nama menu tinggi 2x, varian dan catatan ikut.
      *
+     * @param  Collection<int, SaleItem>|null  $items  hanya item ini (mis. yang belum dicetak); bawaan semua item sale
      * @return array<int, string>
      */
-    public static function kitchenLines(Sale $sale, int $width = 32): array
+    public static function kitchenLines(Sale $sale, int $width = 32, ?Collection $items = null): array
     {
         $sale->loadMissing(['items.modifiers', 'table', 'tenant']);
+        $items ??= $sale->items;
         $rule = str_repeat('-', $width);
         $lines = [];
         $push = function (string $text, string $indent = '') use (&$lines, $width): void {
@@ -152,7 +156,7 @@ class ReceiptText
         $lines[] = $rule;
 
         $count = 0.0;
-        foreach ($sale->items as $item) {
+        foreach ($items as $item) {
             $count += (float) $item->quantity;
             foreach (self::wrap($qty((float) $item->quantity).' x '.$item->product_name, $width) as $line) {
                 $lines[] = self::TALL.$line;
