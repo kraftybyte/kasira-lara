@@ -14,7 +14,12 @@
         setWidth(w, slot = 'receipt') { localStorage.setItem(slot === 'checker' ? 'kasira.printer.width.checker' : 'kasira.printer.width', String(w)); },
         connected(slot = 'receipt') { const s = this.slots[slot]; return !!(s.usbOut || s.bleChar); },
         // Checker dicetak ke printer checker; kalau belum ada, ke printer struk
-        slotFor(slot) { return slot === 'checker' && ! this.connected('checker') && this.connected('receipt') ? 'receipt' : slot; },
+        // Checker di kasir: '1 printer' (bawaan) ke printer struk; '2 printer' ke printer checker, atau struk kalau checker belum tersambung. Halaman dapur selalu slot checker.
+        slotFor(slot) {
+            if (slot !== 'checker') return slot;
+            if (this.defaultSlot === 'receipt' && localStorage.getItem('kasira.printer.checker') !== 'separate') return 'receipt';
+            return ! this.connected('checker') && this.connected('receipt') ? 'receipt' : 'checker';
+        },
         // Slot tiap perangkat diingat di localStorage; perangkat yang dihubungkan sebelum ada slot masuk ke slot bawaan halaman
         key(d) { return d.gatt ? 'ble:' + d.id : 'usb:' + d.vendorId + ':' + d.productId + ':' + (d.serialNumber || ''); },
         slotOf(d) { return JSON.parse(localStorage.getItem('kasira.printer.slots') || '{}')[this.key(d)] || this.defaultSlot; },

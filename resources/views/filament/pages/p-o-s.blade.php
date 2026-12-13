@@ -1399,10 +1399,12 @@
                 const p = window.KasiraPrinter;
                 const key = p.width() === 48 ? 'w48' : 'w32';
                 const lines = this.receipt[key] ?? this.receipt.w32;
-                // Checker dapur ikut dicetak setelah struk kalau opsinya dinyalakan di menu Printer: ke printer checker, atau ke printer struk kalau belum ada
+                // Struk 2x kalau dipilih di menu Printer (rangkap kedua tanpa buka laci), lalu checker dapur untuk item yang belum pernah dicetak
                 const ck = p.slotFor('checker');
-                const checker = localStorage.getItem('kasira.pos.checker') === '1' && this.receipt.kitchen ? (this.receipt.kitchen[p.width(ck) === 48 ? 'w48' : 'w32'] ?? this.receipt.kitchen.w32) : null;
+                const checker = this.receipt.kitchen ? (this.receipt.kitchen[p.width(ck) === 48 ? 'w48' : 'w32'] ?? this.receipt.kitchen.w32) : null;
+                const copies = localStorage.getItem('kasira.pos.copies') === '2' ? 2 : 1;
                 p.print(lines, { drawer: this.method === 'cash' })
+                    .then(() => copies === 2 && p.print(lines))
                     .then(() => checker && p.print(checker, { slot: 'checker' }))
                     .catch(() => { if (this.receiptUrl) window.open(this.dialogUrl(), '_blank', 'width=420,height=700,scrollbars=yes,resizable=yes'); });
                 this.show = false; return;
