@@ -594,6 +594,8 @@ it('opens a bill with only a buyer name, prints the checker, and lets it be reop
         ->call('saveToTable')
         ->assertDispatched('bill-saved')
         ->assertSet('activeTableId', 'bill');
+    $page->call('clearTable')->assertSet('customerName', null)->assertSet('currentBillId', null);
+    $page->set('tableId', 'bill:'.Sale::firstOrFail()->id);
     $bill = Sale::firstOrFail();
     expect($bill)->status->toBe('open')->table_id->toBeNull()->customer_name->toBe('Budi')
         ->and($page->get('currentBillId'))->toBe($bill->id);

@@ -2853,6 +2853,7 @@ class POS extends Page
         $this->reservationId = null;
         $this->cart = [];
         $this->customerId = null;
+        $this->customerName = null;
         $this->paymentMethod = 'cash';
         $this->paidAmount = 0;
         $this->paymentNotes = '';
