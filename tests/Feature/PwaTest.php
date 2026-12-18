@@ -44,6 +44,30 @@ test('a square uploaded logo becomes the home screen icon, a wide wordmark keeps
     expect([$w, $h])->toBe([512, 512]);
 });
 
+test('a phone photo logo with EXIF orientation is rotated upright in the generated icon', function () {
+    Storage::fake('public');
+    $image = imagecreatetruecolor(40, 40);
+    imagefilledrectangle($image, 0, 0, 39, 19, imagecolorallocate($image, 255, 0, 0));
+    imagefilledrectangle($image, 0, 20, 39, 39, imagecolorallocate($image, 0, 0, 255));
+    ob_start();
+    imagejpeg($image, null, 100);
+    $jpeg = (string) ob_get_clean();
+    // APP1 EXIF: Orientation (0x0112) = 6, so the stored image must be rotated 90° CW to be viewed upright
+    $tiff = "II*\0".pack('V', 8).pack('v', 1).pack('vvV', 0x0112, 3, 1).pack('v', 6)."\0\0".pack('V', 0);
+    $app1 = "Exif\0\0".$tiff;
+    Storage::disk('public')->put('app-logos/photo.jpg', substr($jpeg, 0, 2)."\xFF\xE1".pack('n', strlen($app1) + 2).$app1.substr($jpeg, 2));
+    AppSetting::create(['app_name' => 'Kasira', 'app_logo' => 'app-logos/photo.jpg']);
+
+    $src = $this->get('/manifest.webmanifest')->assertOk()->json('icons.1.src');
+    $icon = imagecreatefromstring(Storage::disk('public')->get(str_replace(Storage::disk('public')->url(''), '', $src)));
+
+    // Upright: red (stored top) ends up on the right, blue on the left
+    $left = imagecolorsforindex($icon, imagecolorat($icon, 200, 256));
+    $right = imagecolorsforindex($icon, imagecolorat($icon, 312, 256));
+    expect($left['blue'])->toBeGreaterThan(200)->and($left['red'])->toBeLessThan(80)
+        ->and($right['red'])->toBeGreaterThan(200)->and($right['blue'])->toBeLessThan(80);
+});
+
 test('admin pages and the kitchen display link the manifest and iOS icon', function () {
     Role::create(['name' => 'owner']);
     $tenant = Tenant::factory()->create(['slug' => 'kasira-demo']);

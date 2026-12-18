@@ -52,7 +52,7 @@ class PwaController extends Controller
             return $default;
         }
 
-        $key = 'pwa/'.md5($logo.Storage::disk('public')->lastModified($logo));
+        $key = 'pwa/'.md5('v2'.$logo.Storage::disk('public')->lastModified($logo));
         $paths = [180 => "{$key}-180.png", 192 => "{$key}-192.png", 512 => "{$key}-512.png"];
 
         if (! Storage::disk('public')->exists($paths[512])) {
@@ -62,6 +62,15 @@ class PwaController extends Controller
             if ($source === false || imagesx($source) > imagesy($source) * 1.25 || imagesy($source) > imagesx($source) * 1.25) {
                 return $default;
             }
+
+            // Foto dari HP menyimpan arah putar di EXIF; GD mengabaikannya sehingga ikon jadi miring
+            $exif = function_exists('exif_read_data') ? @exif_read_data(Storage::disk('public')->path($logo)) : false;
+            $source = match ((int) ($exif['Orientation'] ?? 1)) {
+                3 => imagerotate($source, 180, 0) ?: $source,
+                6 => imagerotate($source, -90, 0) ?: $source,
+                8 => imagerotate($source, 90, 0) ?: $source,
+                default => $source,
+            };
 
             foreach ($paths as $size => $path) {
                 $canvas = imagecreatetruecolor($size, $size);
